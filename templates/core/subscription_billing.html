@@ -1,0 +1,538 @@
+{% extends "base.html" %}
+
+{% block title %}Subscription &amp; Billing | D&amp;D IT LTD{% endblock %}
+{% block page_title %}Subscription, Due &amp; Billing{% endblock %}
+
+{% block extra_css %}
+<style>
+    .bill-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+    }
+    .bill-kpi-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .bill-kpi-lbl {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--secondary-text);
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+    .bill-kpi-val {
+        font-size: 22px;
+        font-weight: 800;
+        margin-top: 4px;
+    }
+    .bill-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-bottom: 18px;
+    }
+    .pay-info-box {
+        white-space: pre-line;
+        background: #F8FAFC;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--primary);
+        border-radius: 10px;
+        padding: 14px 16px;
+        font-size: 13px;
+        line-height: 1.7;
+        color: var(--text);
+    }
+    .invoice-paper {
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 20px;
+    }
+    .invoice-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #F1F5F9;
+        font-size: 13px;
+    }
+    .status-tap-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .status-tap-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 10px rgba(15, 23, 42, 0.10);
+    }
+    .status-tap-draft {
+        background: #FFFBEB;
+        color: #B45309;
+        border-color: #FDE68A;
+    }
+    .status-tap-due {
+        background: #FEF2F2;
+        color: #DC2626;
+        border-color: #FECACA;
+    }
+    .status-tap-paid {
+        background: #ECFDF5;
+        color: #059669;
+        border-color: #A7F3D0;
+    }
+    .btn-icon-del {
+        background: #FEF2F2;
+        color: #DC2626;
+        border: 1px solid #FECACA;
+    }
+    .btn-icon-del:hover {
+        background: #DC2626;
+        color: #FFFFFF;
+        border-color: #DC2626;
+    }
+    @media (max-width: 900px) {
+        .bill-kpi-grid, .bill-grid-2 {
+            grid-template-columns: 1fr;
+        }
+    }
+    @media print {
+        body * {
+            visibility: hidden !important;
+        }
+        #invoicePrintArea, #invoicePrintArea * {
+            visibility: visible !important;
+        }
+        #invoicePrintArea {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            padding: 24px;
+            background: #FFFFFF;
+            border: none;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Subscription &amp; Billing Portal &mdash; D&amp;D IT LTD</h2>
+        <p class="page-header-sub">
+            Client: <strong>BSK Bangladesh LTD</strong> &bull;
+            Monthly Fee: <strong>{{ config.currency_symbol }}{{ config.monthly_fee }}</strong> &bull;
+            Payment Window: <strong>{{ config.due_day_start }}th &ndash; {{ config.due_day_end }}th</strong>
+        </p>
+    </div>
+    {% if is_super_admin %}
+        <span class="badge badge-purple"><i class="fa-solid fa-shield-halved"></i> Super Admin Control</span>
+    {% else %}
+        <span class="badge badge-info"><i class="fa-solid fa-building"></i> Admin View</span>
+    {% endif %}
+</div>
+
+<!-- Summary KPIs -->
+<div class="bill-kpi-grid">
+    <div class="bill-kpi-card">
+        <div>
+            <div class="bill-kpi-lbl">Current Total Due (Carry Forward)</div>
+            <div class="bill-kpi-val" style="color:#DC2626;">{{ config.currency_symbol }}{{ current_due|floatformat:2 }}</div>
+        </div>
+        <i class="fa-solid fa-circle-exclamation" style="font-size:24px;color:#DC2626;"></i>
+    </div>
+    <div class="bill-kpi-card">
+        <div>
+            <div class="bill-kpi-lbl">Total Paid</div>
+            <div class="bill-kpi-val" style="color:#059669;">{{ config.currency_symbol }}{{ total_paid|floatformat:2 }}</div>
+        </div>
+        <i class="fa-solid fa-circle-check" style="font-size:24px;color:#059669;"></i>
+    </div>
+    <div class="bill-kpi-card">
+        <div>
+            <div class="bill-kpi-lbl">Total Billed</div>
+            <div class="bill-kpi-val" style="color:#2563EB;">{{ config.currency_symbol }}{{ total_due_added|floatformat:2 }}</div>
+        </div>
+        <i class="fa-solid fa-file-invoice-dollar" style="font-size:24px;color:#2563EB;"></i>
+    </div>
+</div>
+
+<!-- Payment Info & Notice -->
+<div class="bill-grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-building-columns"></i> Payment Account Information (D&amp;D IT LTD)</h3>
+            <span class="badge badge-info">Auto Day-1 Billing</span>
+        </div>
+        <div style="padding:16px 20px;">
+            <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;margin-bottom:10px;">
+                Every month on <strong>Day 1</strong>, a Draft bill is generated automatically for <strong>BSK Bangladesh LTD</strong>. Any unpaid bill becomes Due and carries forward to the next month.
+            </p>
+            <div class="pay-info-box">{{ config.payment_instructions|default:"No payment instructions configured yet." }}</div>
+
+            {% if is_super_admin %}
+            <hr style="margin:16px 0;border:none;border-top:1px solid var(--border);">
+            <form method="post" action="{% url 'core:billing_config_save' %}">
+                {% csrf_token %}
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Client Company Name</label>
+                        <input type="text" name="company_name" class="form-control" value="{{ config.company_name|default:'BSK Bangladesh LTD' }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Monthly Fee ({{ config.currency_symbol }})</label>
+                        <input type="number" step="0.01" name="monthly_fee" class="form-control" value="{{ config.monthly_fee }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Due Day Start</label>
+                        <input type="number" min="1" max="28" name="due_day_start" class="form-control" value="{{ config.due_day_start }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Due Day End</label>
+                        <input type="number" min="1" max="31" name="due_day_end" class="form-control" value="{{ config.due_day_end }}" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bank / bKash / Nagad Payment Instructions</label>
+                    <textarea name="payment_instructions" rows="3" class="form-control" required>{{ config.payment_instructions }}</textarea>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Payment Info</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if is_super_admin %}
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-bullhorn"></i> Send Popup Notice to Admin</h3>
+        </div>
+        <div style="padding:16px 20px;">
+            <form method="post" action="{% url 'core:billing_send_notice' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label">Notice Title (Triggers Admin Auto-Popup) *</label>
+                    <input type="text" name="title" class="form-control" placeholder="e.g. Monthly Subscription Due (5th–10th)" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Notice Message *</label>
+                    <textarea name="message" rows="4" class="form-control" placeholder="Please clear your monthly ERP fee between the 5th and 10th..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-warning"><i class="fa-solid fa-paper-plane"></i> Send Popup Notice</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-bell"></i> Recent Notices from D&amp;D IT LTD</h3>
+        </div>
+        <div style="padding:16px 20px;">
+            {% for n in notices %}
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;background:#F8FAFC;">
+                <div style="display:flex;justify-content:space-between;gap:8px;">
+                    <strong>{{ n.title }}</strong>
+                    <span style="font-size:11px;color:var(--secondary-text);">{{ n.created_at|date:"d M Y, h:i A" }}</span>
+                </div>
+                <div style="font-size:12.5px;color:var(--secondary-text);margin-top:4px;">{{ n.message }}</div>
+            </div>
+            {% empty %}
+            <p style="color:var(--secondary-text);font-size:13px;margin:0;">No notices yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Monthly Auto-Billing Ledger Table -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-receipt"></i> Monthly Billing List &amp; Invoices</h3>
+        {% if is_super_admin %}
+        <div class="card-header-right">
+            <form method="post" action="{% url 'core:billing_add_entry' %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Generate {{ current_month_display }} Bill
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Bill / Invoice No</th>
+                    <th>Billing Month</th>
+                    <th>Status (Tap to Pay)</th>
+                    <th>Monthly Fee &amp; Carry Forward</th>
+                    <th>Payment Method &amp; TrxID / Note</th>
+                    <th>Date</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tx in transactions %}
+                <tr>
+                    <td><strong>{{ tx.invoice_number }}</strong></td>
+                    <td><strong>{{ tx.billing_month }}</strong></td>
+                    <td>
+                        {% if is_super_admin %}
+                        <button type="button"
+                            class="status-tap-btn {% if tx.display_status == 'PAID' %}status-tap-paid{% elif tx.display_status == 'DRAFT' %}status-tap-draft{% else %}status-tap-due{% endif %}"
+                            onclick="openStatusModal('{% url 'core:billing_mark_paid' tx.pk %}', '{{ tx.billing_month|escapejs }}', '{{ tx.entry_type|escapejs }}', '{{ tx.amount }}', '{{ tx.payment_method|default:''|escapejs }}', '{{ tx.reference_note|default:''|escapejs }}')">
+                            {% if tx.display_status == 'PAID' %}
+                                <i class="fa-solid fa-circle-check"></i> Paid
+                            {% elif tx.display_status == 'DRAFT' %}
+                                <i class="fa-solid fa-file-pen"></i> Draft (Tap to Pay)
+                            {% else %}
+                                <i class="fa-solid fa-clock"></i> Due (Tap to Pay)
+                            {% endif %}
+                        </button>
+                        {% else %}
+                            {% if tx.display_status == 'PAID' %}
+                                <span class="badge badge-success"><i class="fa-solid fa-circle-check"></i> Paid</span>
+                            {% elif tx.display_status == 'DRAFT' %}
+                                <span class="badge badge-warning"><i class="fa-solid fa-file-pen"></i> Draft (Pending)</span>
+                            {% else %}
+                                <span class="badge badge-danger"><i class="fa-solid fa-clock"></i> Due Unpaid</span>
+                            {% endif %}
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ config.currency_symbol }}{{ tx.amount|floatformat:2 }}</strong>
+                        {% if tx.entry_type == 'DUE' and tx.prev_due > 0 %}
+                        <div style="font-size:11px;color:#DC2626;font-weight:600;">
+                            + {{ config.currency_symbol }}{{ tx.prev_due|floatformat:2 }} Prev Due = Total {{ config.currency_symbol }}{{ tx.total_payable|floatformat:2 }}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ tx.payment_method|default:"-" }}</strong>
+                        {% if tx.reference_note %}
+                        <div style="font-size:11px;color:var(--secondary-text);">{{ tx.reference_note }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{{ tx.created_at|date:"d M Y" }}</td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view"
+                                onclick="openInvoiceModal('{{ tx.invoice_number|escapejs }}','{% if tx.display_status == 'PAID' %}Paid{% elif tx.display_status == 'DRAFT' %}Draft (Pending){% else %}Due Unpaid{% endif %}','{{ tx.billing_month|escapejs }}','{{ config.currency_symbol|escapejs }}{{ tx.total_payable|floatformat:2 }}','{{ tx.payment_method|default:'-'|escapejs }}','{{ tx.reference_note|default:'-'|escapejs }}','{{ tx.created_at|date:'d M Y, h:i A'|escapejs }}')">
+                                <i class="fa-solid fa-print"></i> Invoice
+                            </button>
+
+                            {% if is_super_admin %}
+                            <button type="button" class="btn-icon btn-icon-edit"
+                                onclick="openEditEntryModal('{% url 'core:billing_entry_edit' tx.pk %}', '{{ tx.entry_type|escapejs }}', '{{ tx.billing_month|escapejs }}', '{{ tx.amount }}', '{{ tx.payment_method|default:''|escapejs }}', '{{ tx.reference_note|default:''|escapejs }}')">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </button>
+
+                            <form method="post" action="{% url 'core:billing_entry_delete' tx.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon btn-icon-del"
+                                    onclick="return confirm('Delete billing entry {{ tx.invoice_number|escapejs }} ({{ tx.billing_month|escapejs }})?')">
+                                    <i class="fa-solid fa-trash"></i> Delete
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" style="text-align:center;color:var(--secondary-text);padding:20px;">No billing records yet. Click "Generate {{ current_month_display }} Bill" to create one.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL 1: Tap Draft / Due / Paid Modal (Super Admin) -->
+{% if is_super_admin %}
+<div class="erp-modal-backdrop" id="statusModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-money-check-dollar" style="color:#059669;"></i> Update Monthly Bill Status</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('statusModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="statusForm" method="post" action="">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:14px;font-size:13px;">
+                    <strong>Billing Month:</strong> <span id="stMonthDisplay"></span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Select Status *</label>
+                    <select id="stEntryType" name="entry_type" class="form-control" required>
+                        <option value="PAYMENT">Paid (Payment Confirmed)</option>
+                        <option value="DUE">Due / Draft (Carry Forward if Unpaid)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount ({{ config.currency_symbol }}) *</label>
+                    <input type="number" step="0.01" min="1" id="stAmount" name="amount" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Method</label>
+                    <select id="stPaymentMethod" name="payment_method" class="form-control">
+                        <option value="">-- Select Method --</option>
+                        <option value="bKash">bKash</option>
+                        <option value="Nagad">Nagad</option>
+                        <option value="Rocket">Rocket</option>
+                        <option value="Bank Transfer">Bank Transfer</option>
+                        <option value="Cash">Cash</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Transaction ID (TrxID)</label>
+                    <input type="text" id="stTrxId" name="transaction_id" class="form-control" placeholder="e.g. 9K8L7M6N5P">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Note</label>
+                    <textarea id="stNote" name="note" rows="2" class="form-control" placeholder="Optional note..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('statusModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Status</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Full Edit Billing Entry (Super Admin) -->
+<div class="erp-modal-backdrop" id="editEntryModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-pen"></i> Edit Billing Entry</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('editEntryModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="editEntryForm" method="post" action="">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Status *</label>
+                    <select id="editEntryType" name="entry_type" class="form-control" required>
+                        <option value="DUE">Due / Draft</option>
+                        <option value="PAYMENT">Paid</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Billing Month *</label>
+                    <input type="text" id="editBillingMonth" name="billing_month" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount ({{ config.currency_symbol }}) *</label>
+                    <input type="number" step="0.01" min="1" id="editAmount" name="amount" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payment Method</label>
+                    <input type="text" id="editPaymentMethod" name="payment_method" class="form-control" placeholder="e.g. bKash / Bank">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Reference / TrxID / Note</label>
+                    <input type="text" id="editReferenceNote" name="reference_note" class="form-control">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('editEntryModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- MODAL 3: Single-Page Printable Invoice Modal -->
+<div class="erp-modal-backdrop" id="invoiceModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-invoice"></i> Subscription Invoice</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('invoiceModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="invoice-paper" id="invoicePrintArea">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #0F172A;">
+                    <div>
+                        <h3 style="margin:0;font-size:18px;font-weight:800;color:#0F172A;">D&amp;D IT LTD</h3>
+                        <div style="font-size:12px;color:#64748B;">Official ERP Subscription Invoice</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <strong id="invNoDisplay" style="font-size:14px;"></strong>
+                        <div style="font-size:12px;color:#64748B;" id="invDateDisplay"></div>
+                    </div>
+                </div>
+                <div class="invoice-row"><span>Billed From</span><strong>D&amp;D IT LTD</strong></div>
+                <div class="invoice-row"><span>Billed To</span><strong>BSK Bangladesh LTD</strong></div>
+                <div class="invoice-row"><span>Status</span><strong id="invTypeDisplay"></strong></div>
+                <div class="invoice-row"><span>Billing Month</span><strong id="invMonthDisplay"></strong></div>
+                <div class="invoice-row"><span>Payment Method</span><span id="invMethodDisplay"></span></div>
+                <div class="invoice-row"><span>Reference / TrxID</span><span id="invNoteDisplay"></span></div>
+                <div class="invoice-row" style="font-size:15px;border-bottom:none;padding-top:12px;">
+                    <strong>Total Amount</strong><strong id="invAmountDisplay" style="color:#059669;"></strong>
+                </div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('invoiceModal')">Close</button>
+            <button type="button" class="btn btn-primary" onclick="window.print()"><i class="fa-solid fa-print"></i> Print / Save PDF</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openInvoiceModal(invNo, entryType, month, amount, method, note, dt) {
+    document.getElementById('invNoDisplay').textContent = invNo;
+    document.getElementById('invTypeDisplay').textContent = entryType;
+    document.getElementById('invMonthDisplay').textContent = month;
+    document.getElementById('invAmountDisplay').textContent = amount;
+    document.getElementById('invMethodDisplay').textContent = method;
+    document.getElementById('invNoteDisplay').textContent = note;
+    document.getElementById('invDateDisplay').textContent = dt;
+    openModal('invoiceModal');
+}
+
+function openStatusModal(actionUrl, month, currentType, amount, method, refNote) {
+    const form = document.getElementById('statusForm');
+    if (!form) return;
+    form.reset();
+    form.action = actionUrl;
+    document.getElementById('stMonthDisplay').textContent = month;
+    document.getElementById('stEntryType').value = (currentType === 'DUE') ? 'PAYMENT' : 'PAYMENT';
+    document.getElementById('stAmount').value = amount;
+    document.getElementById('stPaymentMethod').value = method || 'bKash';
+    document.getElementById('stNote').value = refNote && !refNote.startsWith('Auto-generated') ? refNote : '';
+    openModal('statusModal');
+}
+
+function openEditEntryModal(actionUrl, entryType, month, amount, method, note) {
+    const form = document.getElementById('editEntryForm');
+    if (!form) return;
+    form.action = actionUrl;
+    document.getElementById('editEntryType').value = entryType;
+    document.getElementById('editBillingMonth').value = month;
+    document.getElementById('editAmount').value = amount;
+    document.getElementById('editPaymentMethod').value = method;
+    document.getElementById('editReferenceNote').value = note;
+    openModal('editEntryModal');
+}
+</script>
+{% endblock %}

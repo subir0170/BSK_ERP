@@ -1,0 +1,559 @@
+{% extends "base.html" %}
+
+{% block title %}Categories & Units | Inventory | BSK Bag ERP{% endblock %}
+{% block page_title %}Categories &amp; Units{% endblock %}
+
+{% block app_menu %}
+    {% include "inventory/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Categories &amp; Units of Measure</h2>
+        <p class="page-header-sub">Organize bag product types, raw material groups, units, and conversion rules with Excel (.xlsx) import/export.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'categories' %}active{% endif %}"
+            data-tab-group="cat_unit"
+            onclick="switchTab('cat_unit', 'tab-categories', this)">
+        <i class="fa-solid fa-tags"></i> Categories ({{ product_categories.count|add:raw_categories.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'units' %}active{% endif %}"
+            data-tab-group="cat_unit"
+            onclick="switchTab('cat_unit', 'tab-units', this)">
+        <i class="fa-solid fa-ruler-combined"></i> Units &amp; Conversions ({{ units.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Categories -->
+<div id="tab-categories" class="ui-tab-pane {% if active_ui_tab == 'categories' %}active{% endif %}" data-tab-group="cat_unit">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-bag-shopping"></i> Product Categories ({{ product_categories.count }})</h3>
+            <div class="card-header-right">
+                <select id="prodCatFilter" class="filter-select" onchange="filterTableMulti('prodCatTable', 'prodCatSearch', 'prodCatFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="prodCatSearch" class="live-search-input" placeholder="Search product categories..." oninput="filterTableMulti('prodCatTable', 'prodCatSearch', 'prodCatFilter')">
+                </div>
+                <a href="?export=categories" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                    title: 'Import Categories (.xlsx)',
+                    actionUrl: '{% url "inventory:categories_units" %}',
+                    formType: 'import_categories',
+                    templateUrl: '?export=categories_template'
+                })">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openAddCategoryModal('PRODUCT')">
+                    <i class="fa-solid fa-plus"></i> Add Product Category
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="prodCatTable">
+                <thead>
+                    <tr>
+                        <th>Category Name</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in product_categories %}
+                    <tr class="clickable-row" data-filter="{% if c.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><strong>{{ c.name }}</strong></td>
+                        <td>{{ c.description|default:"-" }}</td>
+                        <td>
+                            {% if c.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewSimple('Product Category', '{{ c.name|escapejs }}', '{{ c.description|escapejs }}', '{% if c.is_active %}Active{% else %}Archived{% endif %}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditCategoryModal('{{ c.id }}', '{{ c.name|escapejs }}', '{{ c.category_type }}', '{{ c.description|escapejs }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if c.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Category?',
+                                        message: 'Are you sure you want to archive category {{ c.name|escapejs }}?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'archive_category',
+                                        idField: 'cat_id',
+                                        idValue: '{{ c.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Category?',
+                                        message: 'Are you sure you want to unarchive category {{ c.name|escapejs }}?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'unarchive_category',
+                                        idField: 'cat_id',
+                                        idValue: '{{ c.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">No product categories yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-layer-group"></i> Raw Material Categories ({{ raw_categories.count }})</h3>
+            <div class="card-header-right">
+                <select id="rawCatFilter" class="filter-select" onchange="filterTableMulti('rawCatTable', 'rawCatSearch', 'rawCatFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="rawCatSearch" class="live-search-input" placeholder="Search material categories..." oninput="filterTableMulti('rawCatTable', 'rawCatSearch', 'rawCatFilter')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openAddCategoryModal('RAW_MATERIAL')">
+                    <i class="fa-solid fa-plus"></i> Add Raw Material Category
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="rawCatTable">
+                <thead>
+                    <tr>
+                        <th>Category Name</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in raw_categories %}
+                    <tr class="clickable-row" data-filter="{% if c.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><strong>{{ c.name }}</strong></td>
+                        <td>{{ c.description|default:"-" }}</td>
+                        <td>
+                            {% if c.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewSimple('Raw Material Category', '{{ c.name|escapejs }}', '{{ c.description|escapejs }}', '{% if c.is_active %}Active{% else %}Archived{% endif %}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditCategoryModal('{{ c.id }}', '{{ c.name|escapejs }}', '{{ c.category_type }}', '{{ c.description|escapejs }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if c.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Category?',
+                                        message: 'Are you sure you want to archive category {{ c.name|escapejs }}?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'archive_category',
+                                        idField: 'cat_id',
+                                        idValue: '{{ c.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Category?',
+                                        message: 'Are you sure you want to unarchive category {{ c.name|escapejs }}?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'unarchive_category',
+                                        idField: 'cat_id',
+                                        idValue: '{{ c.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">No raw material categories yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Units & Conversions -->
+<div id="tab-units" class="ui-tab-pane {% if active_ui_tab == 'units' %}active{% endif %}" data-tab-group="cat_unit">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-scale-balanced"></i> Units of Measure ({{ units.count }})</h3>
+            <div class="card-header-right">
+                <select id="unitStatusFilter" class="filter-select" onchange="filterTableMulti('unitsTable', 'unitSearchInput', 'unitStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="unitSearchInput" class="live-search-input" placeholder="Search units..." oninput="filterTableMulti('unitsTable', 'unitSearchInput', 'unitStatusFilter')">
+                </div>
+                <a href="?export=units" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                    title: 'Import Units (.xlsx)',
+                    actionUrl: '{% url "inventory:categories_units" %}',
+                    formType: 'import_units',
+                    templateUrl: '?export=units_template'
+                })">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openAddUnitModal()">
+                    <i class="fa-solid fa-plus"></i> Add Unit
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="unitsTable">
+                <thead>
+                    <tr>
+                        <th>Unit Name</th>
+                        <th>Short Code</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in units %}
+                    <tr class="clickable-row" data-filter="{% if u.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><strong>{{ u.name }}</strong></td>
+                        <td><span class="badge badge-info">{{ u.short_code }}</span></td>
+                        <td>
+                            {% if u.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewSimple('Unit of Measure', '{{ u.name|escapejs }}', 'Short Code: {{ u.short_code|escapejs }}', '{% if u.is_active %}Active{% else %}Archived{% endif %}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditUnitModal('{{ u.id }}', '{{ u.name|escapejs }}', '{{ u.short_code|escapejs }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if u.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Unit?',
+                                        message: 'Are you sure you want to archive unit {{ u.name|escapejs }} ({{ u.short_code|escapejs }})?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'archive_unit',
+                                        idField: 'unit_id',
+                                        idValue: '{{ u.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Unit?',
+                                        message: 'Are you sure you want to unarchive unit {{ u.name|escapejs }} ({{ u.short_code|escapejs }})?',
+                                        actionUrl: '{% url "inventory:categories_units" %}',
+                                        formType: 'unarchive_unit',
+                                        idField: 'unit_id',
+                                        idValue: '{{ u.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">No units yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-arrows-left-right"></i> Unit Conversions ({{ conversions.count }})</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search conversions..." oninput="liveFilterTable(this, 'conversionsTable')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openModal('conversionModal')">
+                    <i class="fa-solid fa-plus"></i> Add Conversion
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="conversionsTable">
+                <thead>
+                    <tr>
+                        <th>Conversion Formula</th>
+                        <th>From Unit</th>
+                        <th>To Unit</th>
+                        <th class="col-actions">Factor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cv in conversions %}
+                    <tr>
+                        <td><strong>1 {{ cv.from_unit.short_code }}</strong> = {{ cv.factor|floatformat:4 }} <strong>{{ cv.to_unit.short_code }}</strong></td>
+                        <td>{{ cv.from_unit.name }}</td>
+                        <td>{{ cv.to_unit.name }}</td>
+                        <td class="col-actions"><strong>{{ cv.factor }}</strong></td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">No unit conversions defined yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit Category -->
+<div class="erp-modal-backdrop" id="categoryModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="catModalTitle"><i class="fa-solid fa-tags"></i> Add Category</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('categoryModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:categories_units' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="cat_form_type" value="add_category">
+            <input type="hidden" name="cat_id" id="cat_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="cat_name">Category Name *</label>
+                    <input type="text" id="cat_name" name="name" class="form-control" placeholder="e.g. Gym Bag or Waterproof Zipper" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cat_type">Category Type *</label>
+                    <select id="cat_type" name="category_type" class="form-control" required>
+                        <option value="PRODUCT">Finished Product (Bags)</option>
+                        <option value="RAW_MATERIAL">Raw Material (Fabric, Zipper, etc.)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="cat_desc">Description</label>
+                    <textarea id="cat_desc" name="description" class="form-control" placeholder="Short description"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('categoryModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Category</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add / Edit Unit -->
+<div class="erp-modal-backdrop" id="unitModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="unitModalTitle"><i class="fa-solid fa-scale-balanced"></i> Add Unit</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('unitModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:categories_units' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="unit_form_type" value="add_unit">
+            <input type="hidden" name="unit_id" id="unit_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="u_name">Unit Name *</label>
+                        <input type="text" id="u_name" name="unit_name" class="form-control" placeholder="e.g. Carton" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="u_code">Short Code *</label>
+                        <input type="text" id="u_code" name="short_code" class="form-control" placeholder="e.g. ctn" required>
+                    </div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('unitModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Unit</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Add Unit Conversion -->
+<div class="erp-modal-backdrop" id="conversionModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-arrows-left-right"></i> Add Unit Conversion</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('conversionModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:categories_units' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_conversion">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">From Unit *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'unit' %}">
+                            <input type="hidden" name="from_unit_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search unit..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">To Unit *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'unit' %}">
+                            <input type="hidden" name="to_unit_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search unit..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="factor">Conversion Factor (1 From Unit = ? To Unit) *</label>
+                    <input type="number" step="0.000001" id="factor" name="factor" class="form-control" placeholder="e.g. 0.9144" required>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('conversionModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Conversion</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 4: View Details -->
+<div class="erp-modal-backdrop" id="viewSimpleModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-circle-info"></i> Record Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewSimpleModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-detail-grid">
+                <div class="view-detail-item"><div class="view-detail-label">Type</div><div class="view-detail-value" id="vs_type"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Status</div><div class="view-detail-value" id="vs_status"></div></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Name</div>
+                <div class="view-detail-value" id="vs_name"></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Details / Description</div>
+                <div class="view-detail-value" id="vs_desc" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewSimpleModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openAddCategoryModal(defaultType) {
+        document.getElementById('catModalTitle').innerHTML = '<i class="fa-solid fa-tags"></i> Add Category';
+        document.getElementById('cat_form_type').value = 'add_category';
+        document.getElementById('cat_id').value = '';
+        document.getElementById('cat_name').value = '';
+        document.getElementById('cat_type').value = defaultType || 'PRODUCT';
+        document.getElementById('cat_desc').value = '';
+        openModal('categoryModal');
+    }
+
+    function openEditCategoryModal(id, name, type, desc) {
+        document.getElementById('catModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Category';
+        document.getElementById('cat_form_type').value = 'edit_category';
+        document.getElementById('cat_id').value = id;
+        document.getElementById('cat_name').value = name;
+        document.getElementById('cat_type').value = type;
+        document.getElementById('cat_desc').value = desc;
+        openModal('categoryModal');
+    }
+
+    function openAddUnitModal() {
+        document.getElementById('unitModalTitle').innerHTML = '<i class="fa-solid fa-scale-balanced"></i> Add Unit';
+        document.getElementById('unit_form_type').value = 'add_unit';
+        document.getElementById('unit_id').value = '';
+        document.getElementById('u_name').value = '';
+        document.getElementById('u_code').value = '';
+        openModal('unitModal');
+    }
+
+    function openEditUnitModal(id, name, code) {
+        document.getElementById('unitModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Unit';
+        document.getElementById('unit_form_type').value = 'edit_unit';
+        document.getElementById('unit_id').value = id;
+        document.getElementById('u_name').value = name;
+        document.getElementById('u_code').value = code;
+        openModal('unitModal');
+    }
+
+    function viewSimple(type, name, desc, status) {
+        document.getElementById('vs_type').textContent = type;
+        document.getElementById('vs_name').textContent = name;
+        document.getElementById('vs_desc').textContent = desc || 'No description provided.';
+        document.getElementById('vs_status').textContent = status;
+        openModal('viewSimpleModal');
+    }
+</script>
+{% endblock %}

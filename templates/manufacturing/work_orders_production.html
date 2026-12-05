@@ -1,0 +1,723 @@
+{% extends "base.html" %}
+
+{% block title %}Work Orders & Daily Production | Manufacturing | BSK Bag ERP{% endblock %}
+{% block page_title %}Work Orders, Material Requests &amp; Daily Output{% endblock %}
+
+{% block app_menu %}
+    {% include "manufacturing/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 960px; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-items-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .fmr-line-grid {
+        display: grid;
+        grid-template-columns: 2fr 1.1fr 0.9fr 1.3fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 820px) {
+        .fmr-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Production Floor Control (4-Step Workflow)</h2>
+        <p class="page-header-sub">1. Admin assigns Work Order &rarr; 2. PM / Admin requests daily materials &rarr; 3. Admin approves &amp; Warehouse issues &rarr; 4. PM / Admin logs Day-End Good/Damaged bags.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'work_orders' %}active{% endif %}"
+            data-tab-group="mfg_tabs"
+            onclick="switchTab('mfg_tabs', 'tab-work-orders', this)">
+        <i class="fa-solid fa-industry"></i> 1. Assigned Work Orders ({{ work_orders.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'requests' %}active{% endif %}"
+            data-tab-group="mfg_tabs"
+            onclick="switchTab('mfg_tabs', 'tab-requests', this)">
+        <i class="fa-solid fa-dolly"></i> 2. Material Requests &amp; Stock Check ({{ material_requests.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'daily_logs' %}active{% endif %}"
+            data-tab-group="mfg_tabs"
+            onclick="switchTab('mfg_tabs', 'tab-daily-logs', this)">
+        <i class="fa-solid fa-calendar-check"></i> 3. Day-End Output &amp; Damage Log ({{ daily_logs.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Assigned Work Orders -->
+<div id="tab-work-orders" class="ui-tab-pane {% if active_ui_tab == 'work_orders' %}active{% endif %}" data-tab-group="mfg_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-industry"></i> Work Orders Assigned to Production Manager</h3>
+            <div class="card-header-right">
+                <select id="woStageFilter" class="filter-select" onchange="filterTableMulti('woTable', 'woSearchInput', 'woStageFilter')">
+                    <option value="">All Status</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="woSearchInput" class="live-search-input" placeholder="Search WO ID, design, line..." oninput="filterTableMulti('woTable', 'woSearchInput', 'woStageFilter')">
+                </div>
+                <a href="?export=work_orders" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+                <button type="button" class="btn btn-primary" onclick="openModal('newWoModal')">
+                    <i class="fa-solid fa-plus"></i> Assign Work Order (Admin/HR)
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="woTable">
+                <thead>
+                    <tr>
+                        <th>Work Order</th>
+                        <th>Bag Design &amp; Line</th>
+                        <th>Target / Day</th>
+                        <th>Good Produced</th>
+                        <th>Remaining Left</th>
+                        <th>Damaged</th>
+                        <th>Status</th>
+                        <th class="col-actions">Floor &amp; Admin Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for wo in work_orders %}
+                    <tr data-filter="{{ wo.status|lower }}">
+                        <td>
+                            <span class="badge badge-info">{{ wo.reference_id }}</span>
+                            {% if wo.sales_order %}<div style="font-size:11px;color:var(--purple);margin-top:2px;">For {{ wo.sales_order.reference_id }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ wo.design_version.version_code }}</strong> &mdash; {{ wo.product.name }}
+                            <div style="font-size:11px;color:var(--secondary-text);">{{ wo.production_line }} &bull; Due: {{ wo.due_date|date:"Y-m-d"|default:"-" }}</div>
+                        </td>
+                        <td>
+                            <strong>{{ wo.target_quantity|floatformat:0 }}</strong> pcs
+                            <div style="font-size:11px;color:var(--secondary-text);">Plan: {{ wo.daily_target_capacity|floatformat:0 }}/day</div>
+                        </td>
+                        <td><span class="badge badge-success">{{ wo.completed_quantity|floatformat:0 }} pcs</span></td>
+                        <td><strong style="color:#D97706;">{{ wo.remaining_quantity|floatformat:0 }} pcs</strong></td>
+                        <td>
+                            {% if wo.rejected_quantity > 0 %}<span class="badge badge-danger">{{ wo.rejected_quantity|floatformat:0 }} pcs</span>
+                            {% else %}0{% endif %}
+                        </td>
+                        <td>
+                            {% if wo.status == 'COMPLETED' %}<span class="badge badge-success">Completed</span>
+                            {% elif wo.status == 'IN_PROGRESS' %}<span class="badge badge-purple">In Progress</span>
+                            {% else %}<span class="badge badge-warning">Assigned to PM</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if wo.status != 'COMPLETED' and wo.status != 'CANCELLED' %}
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openFmrModal('wo-bom-tpl-{{ wo.id }}', '{{ wo.id }}', '{{ wo.reference_id|escapejs }} - {{ wo.design_version.version_code|escapejs }}', '{{ wo.daily_target_capacity|floatformat:0 }}')">
+                                    <i class="fa-solid fa-dolly"></i> Request Materials
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openDailyLogModal('{{ wo.id }}', '{{ wo.reference_id|escapejs }} - {{ wo.design_version.version_code|escapejs }}', '{{ wo.remaining_quantity|floatformat:0 }}')">
+                                    <i class="fa-solid fa-calendar-check"></i> Day-End Output
+                                </button>
+                                {% else %}
+                                <span style="font-size:12px;font-weight:700;color:var(--success);"><i class="fa-solid fa-circle-check"></i> Target Done</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;">No work orders assigned yet. Admin/HR can click "+ Assign Work Order".</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden BOM Templates for PM / Admin Daily Material Request -->
+{% for wo in work_orders %}
+<div id="wo-bom-tpl-{{ wo.id }}" style="display:none;">
+    {% for bl in wo.bom.lines.all %}
+    <div class="line-row-card" data-default-unit-id="{{ bl.display_unit.id|default:bl.raw_material.unit.id }}">
+        <div class="fmr-line-grid">
+            <div>
+                <label class="form-label">Raw Material (BOM: {{ bl.net_quantity_per_bag|floatformat:3 }} {{ bl.display_unit.short_code|default:bl.raw_material.unit.short_code }}/bag)</label>
+                <input type="hidden" name="fmr_raw_material_id[]" value="{{ bl.raw_material.id }}">
+                <input type="text" class="form-control" value="{{ bl.raw_material.reference_id }} - {{ bl.raw_material.name }}" readonly>
+            </div>
+            <div>
+                <label class="form-label">Unit *</label>
+                <select name="fmr_unit_id[]" class="form-control fmr-unit-select">
+                    {% for u in units %}
+                    <option value="{{ u.id }}" {% if bl.display_unit and bl.display_unit.id == u.id %}selected{% elif not bl.display_unit and bl.raw_material.unit_id == u.id %}selected{% endif %}>
+                        {% if u.short_code %}{{ u.short_code }} ({{ u.name }}){% else %}{{ u.name }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="form-label">Request Qty *</label>
+                <input type="number" step="0.001" name="fmr_req_qty[]" class="form-control fmr-qty-input" data-per-bag="{{ bl.net_quantity_per_bag }}" value="0" required>
+            </div>
+            <div>
+                <label class="form-label">Floor / Admin Note</label>
+                <input type="text" name="fmr_remarks[]" class="form-control" placeholder="Shade / Roll note">
+            </div>
+            <div>
+                <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endfor %}
+
+<!-- TAB 2: Material Requests & Live Stock Check (PM / Admin -> Admin/HR -> Warehouse) -->
+<div id="tab-requests" class="ui-tab-pane {% if active_ui_tab == 'requests' %}active{% endif %}" data-tab-group="mfg_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-dolly"></i> Floor Raw Material Requests (PM / Admin &rarr; Admin/HR &rarr; Warehouse)</h3>
+            <div class="card-header-right">
+                <select id="fmrStatusFilter" class="filter-select" onchange="filterTableMulti('fmrTable', 'fmrSearchInput', 'fmrStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="pending_admin">Pending Admin/HR</option>
+                    <option value="approved_for_warehouse">Approved (Waiting Warehouse)</option>
+                    <option value="issued_to_line">Issued to Line</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="fmrSearchInput" class="live-search-input" placeholder="Search FMR ID, WO ID, material..." oninput="filterTableMulti('fmrTable', 'fmrSearchInput', 'fmrStatusFilter')">
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="fmrTable">
+                <thead>
+                    <tr>
+                        <th>Request ID</th>
+                        <th>Work Order &amp; Plan</th>
+                        <th>Requested Materials vs Live Inventory Stock</th>
+                        <th>Approval &amp; Issue Status</th>
+                        <th class="col-actions">Admin / Warehouse Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in material_requests %}
+                    <tr data-filter="{{ r.status|lower }}">
+                        <td>
+                            <span class="badge badge-info">{{ r.reference_id }}</span>
+                            <div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ r.request_date|date:"Y-m-d" }}</div>
+                        </td>
+                        <td>
+                            <strong>{{ r.production_order.reference_id }}</strong>
+                            <div style="font-size:11.5px;color:var(--secondary-text);">For {{ r.batch_bag_quantity|floatformat:0 }} bags/day</div>
+                            {% if r.pm_notes %}<div style="font-size:11px;color:var(--purple);">Note: {{ r.pm_notes }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% for l in r.lines.all %}
+                            <div style="font-size:12px;margin-bottom:4px;">
+                                <strong>{{ l.raw_material.name }}:</strong> Req <strong>{{ l.requested_quantity|floatformat:2 }}</strong> {{ l.raw_material.unit.short_code }}
+                                &bull;
+                                {% if l.shortage_quantity > 0 %}
+                                    <span class="badge badge-danger">Stock: {{ l.current_available_stock|floatformat:2 }} (Shortage: {{ l.shortage_quantity|floatformat:2 }})</span>
+                                {% else %}
+                                    <span class="badge badge-success">In Stock: {{ l.current_available_stock|floatformat:2 }}</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                            {% if r.admin_notes %}<div style="font-size:11px;color:#059669;margin-top:4px;"><strong>Admin Note:</strong> {{ r.admin_notes }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if r.status == 'ISSUED_TO_LINE' %}<span class="badge badge-success"><i class="fa-solid fa-check"></i> Issued to Production Line</span>
+                            {% elif r.status == 'APPROVED_FOR_WAREHOUSE' %}<span class="badge badge-purple">Approved (Waiting Warehouse Issue)</span>
+                            {% elif r.status == 'REJECTED' %}<span class="badge badge-danger">Rejected</span>
+                            {% else %}<span class="badge badge-warning">Pending Admin / HR Approval</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if r.status == 'PENDING_ADMIN' %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openAdminFmrModal('{{ r.id }}', '{{ r.reference_id|escapejs }}', '{{ r.production_order.reference_id|escapejs }}')">
+                                    <i class="fa-solid fa-user-check"></i> Admin Review / Approve
+                                </button>
+                                {% elif r.status == 'APPROVED_FOR_WAREHOUSE' %}
+                                <form method="post" action="{% url 'manufacturing:work_orders_production' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="warehouse_issue_fmr">
+                                    <input type="hidden" name="fmr_id" value="{{ r.id }}">
+                                    <button type="submit" class="btn-icon btn-icon-edit">
+                                        <i class="fa-solid fa-boxes-packing"></i> Warehouse Issue to Line
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:26px;">No material requests submitted yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 3: Day-End Daily Production & Damage Log -->
+<div id="tab-daily-logs" class="ui-tab-pane {% if active_ui_tab == 'daily_logs' %}active{% endif %}" data-tab-group="mfg_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-calendar-check"></i> Day-End Production Output &amp; Damage History</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search WO ID, shift, damage reason..." oninput="liveFilterTable(this, 'dailyLogsTable')">
+                </div>
+                <a href="?export=daily_logs" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="dailyLogsTable">
+                <thead>
+                    <tr>
+                        <th>Date &amp; Shift</th>
+                        <th>Work Order</th>
+                        <th>Product</th>
+                        <th>Good Bags (Added to Stock)</th>
+                        <th>Damaged Bags</th>
+                        <th>Damage Reason &amp; Floor Notes</th>
+                        <th>Remaining on WO</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dl in daily_logs %}
+                    <tr>
+                        <td>
+                            <strong>{{ dl.log_date|date:"Y-m-d" }}</strong>
+                            <div style="font-size:11px;color:var(--secondary-text);">{{ dl.shift_name }}</div>
+                        </td>
+                        <td><span class="badge badge-info">{{ dl.production_order.reference_id }}</span></td>
+                        <td><strong>{{ dl.production_order.product.name }}</strong></td>
+                        <td><span class="badge badge-success">+{{ dl.good_bags_produced|floatformat:0 }} Good</span></td>
+                        <td>
+                            {% if dl.damaged_bags > 0 %}<span class="badge badge-danger">{{ dl.damaged_bags|floatformat:0 }} Damaged</span>
+                            {% else %}0{% endif %}
+                        </td>
+                        <td>
+                            {% if dl.damage_reason %}<div style="color:#991B1B;font-size:12px;"><strong>Damage:</strong> {{ dl.damage_reason }}</div>{% endif %}
+                            {% if dl.floor_notes %}<div style="color:var(--secondary-text);font-size:12px;">{{ dl.floor_notes }}</div>{% endif %}
+                            {% if not dl.damage_reason and not dl.floor_notes %}-{% endif %}
+                        </td>
+                        <td><strong>{{ dl.production_order.remaining_quantity|floatformat:0 }}</strong> / {{ dl.production_order.target_quantity|floatformat:0 }} pcs</td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No day-end production reports recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Admin / HR Assigns Work Order -->
+<div class="erp-modal-backdrop" id="newWoModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-industry"></i> Assign Work Order to Production Manager</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newWoModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'manufacturing:work_orders_production' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_wo">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Select Bag BOM Recipe *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'bom' %}">
+                            <input type="hidden" name="wo_bom_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search BOM-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Link Buyer Sales Order (Optional)</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'sales_order' %}">
+                            <input type="hidden" name="wo_so_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search SO-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="wo_target_qty">Total Target Bags (pcs) *</label>
+                        <input type="number" step="1" id="wo_target_qty" name="wo_target_qty" class="form-control" value="500" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="wo_daily_capacity">Expected Daily Target (bags/day)</label>
+                        <input type="number" step="1" id="wo_daily_capacity" name="wo_daily_capacity" class="form-control" value="100" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Finished Goods Warehouse Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="wo_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search Finished Goods rack..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="wo_line">Assigned Production Line</label>
+                        <input type="text" id="wo_line" name="wo_line" class="form-control" value="Line-01 (Main Bag Floor)">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="wo_start_date">Start Date *</label>
+                        <input type="date" id="wo_start_date" name="wo_start_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="wo_due_date">Completion Deadline</label>
+                        <input type="date" id="wo_due_date" name="wo_due_date" class="form-control">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="wo_notes">Admin / HR Instructions to Production Manager</label>
+                    <textarea id="wo_notes" name="wo_notes" class="form-control" placeholder="500 bags in 5 days (100 bags/day). Strict QC on zipper stitching."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newWoModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Send to Production Manager</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Production Manager / Admin Sends Daily Raw Material Request -->
+<div class="erp-modal-backdrop" id="fmrRequestModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="fmrModalTitle"><i class="fa-solid fa-dolly"></i> Request Daily Raw Materials</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('fmrRequestModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'manufacturing:work_orders_production' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="create_fmr">
+            <input type="hidden" name="fmr_wo_id" id="fmr_wo_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="fmr_date">Request Date *</label>
+                        <input type="date" id="fmr_date" name="fmr_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="fmr_batch_bags">Today's Planned Bag Qty (Auto-calculates BOM) *</label>
+                        <input type="number" step="1" id="fmr_batch_bags" name="fmr_batch_bags" class="form-control" value="100" min="1" oninput="recalcFmrBomQuantities()" required>
+                    </div>
+                </div>
+
+                <div class="line-items-box">
+                    <div class="line-items-header">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-boxes-stacked" style="color:var(--primary);"></i> Requested Raw Materials</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addManualFmrLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Material
+                        </button>
+                    </div>
+                    <div id="fmrLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="fmr_pm_notes">Requester Note (PM / Admin to Warehouse)</label>
+                    <input type="text" id="fmr_pm_notes" name="fmr_pm_notes" class="form-control" placeholder="e.g. Materials needed for Day 1 cutting (100 bags)">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('fmrRequestModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Submit Material Request</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Admin / HR Approves or Rejects Material Request -->
+<div class="erp-modal-backdrop" id="adminFmrModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-user-check" style="color:var(--success);"></i> Admin / HR Material Approval</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('adminFmrModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'manufacturing:work_orders_production' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="admin_fmr_decision">
+            <input type="hidden" name="dec_fmr_id" id="dec_fmr_id" value="">
+            <div class="erp-modal-body">
+                <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:12.5px;font-weight:600;" id="adminFmrSummary"></div>
+                <div class="form-group">
+                    <label class="form-label" for="dec_action">Decision *</label>
+                    <select id="dec_action" name="dec_action" class="form-control">
+                        <option value="APPROVE">Approve &amp; Send to Warehouse Manager</option>
+                        <option value="REJECT">Reject Request</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="dec_admin_notes">Admin / HR Note (Procurement / Store Instruction)</label>
+                    <textarea id="dec_admin_notes" name="dec_admin_notes" class="form-control" placeholder="e.g. Approved for immediate issue. Shortage items ordered via Procurement."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('adminFmrModal')">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check"></i> Confirm Decision</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 4: Day-End Production Output & Damage Report -->
+<div class="erp-modal-backdrop" id="dailyOutputModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-calendar-check" style="color:var(--success);"></i> Day-End Production Report</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('dailyOutputModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'manufacturing:work_orders_production' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="record_daily_output">
+            <input type="hidden" name="day_wo_id" id="day_wo_id" value="">
+            <div class="erp-modal-body">
+                <div style="background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;padding:10px 12px;border-radius:8px;margin-bottom:14px;font-size:12.5px;font-weight:600;" id="dayWoSummary"></div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="day_log_date">Production Date *</label>
+                        <input type="date" id="day_log_date" name="day_log_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="day_shift">Shift</label>
+                        <input type="text" id="day_shift" name="day_shift" class="form-control" value="Day Shift">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="day_good_bags">Good Bags Completed *</label>
+                        <input type="number" step="1" id="day_good_bags" name="day_good_bags" class="form-control" value="90" min="0" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="day_damaged_bags">Damaged / Rejected Bags</label>
+                        <input type="number" step="1" id="day_damaged_bags" name="day_damaged_bags" class="form-control" value="0" min="0">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="day_damage_reason">What was damaged &amp; why?</label>
+                    <input type="text" id="day_damage_reason" name="day_damage_reason" class="form-control" placeholder="e.g. 5 pcs zipper slider broken, 3 pcs stitching skipped">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="day_floor_notes">Floor / Admin Remarks</label>
+                    <input type="text" id="day_floor_notes" name="day_floor_notes" class="form-control" placeholder="Optional daily summary">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('dailyOutputModal')">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check-double"></i> Save Day-End Output</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const FMR_UNIT_OPTIONS = [
+        {% for u in units %}
+        {
+            id: "{{ u.id }}",
+            code: "{{ u.short_code|escapejs }}",
+            name: "{{ u.name|escapejs }}"
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    function buildFmrUnitOptionsHtml(selectedId) {
+        if (!FMR_UNIT_OPTIONS.length) {
+            return '<option value="">Default Unit</option>';
+        }
+        return FMR_UNIT_OPTIONS.map(function (u) {
+            const label = u.code ? `${u.code} (${u.name})` : u.name;
+            const isSelected = String(u.id) === String(selectedId || '') ? ' selected' : '';
+            return `<option value="${u.id}" data-code="${u.code.toLowerCase()}" data-name="${u.name.toLowerCase()}"${isSelected}>${label}</option>`;
+        }).join('');
+    }
+
+    function applyFmrDefaultUnit(row, selectedItemEl) {
+        const unitSelect = row.querySelector('.fmr-unit-select');
+        if (!unitSelect) return;
+
+        const rawUnitId = (selectedItemEl && selectedItemEl.dataset.unitId) || '';
+        const rawUnitCode = ((selectedItemEl && selectedItemEl.dataset.unitCode) || '').toLowerCase().trim();
+        const rawUnitName = ((selectedItemEl && selectedItemEl.dataset.unitName) || '').toLowerCase().trim();
+
+        let matchedValue = '';
+        if (rawUnitId && unitSelect.querySelector(`option[value="${rawUnitId}"]`)) {
+            matchedValue = rawUnitId;
+        } else {
+            for (const opt of unitSelect.options) {
+                const optCode = (opt.dataset.code || '').trim();
+                const optName = (opt.dataset.name || '').trim();
+                if ((rawUnitCode && optCode === rawUnitCode) || (rawUnitName && optName === rawUnitName)) {
+                    matchedValue = opt.value;
+                    break;
+                }
+            }
+        }
+
+        if (matchedValue) {
+            unitSelect.value = matchedValue;
+        }
+    }
+
+    function bindFmrRowEvents(row) {
+        const dropdown = row.querySelector('.smart-dropdown');
+        if (!dropdown) return;
+
+        const menu = dropdown.querySelector('.smart-dropdown-menu');
+        const hiddenInput = dropdown.querySelector('.smart-dropdown-value');
+
+        menu.addEventListener('click', function (e) {
+            const itemEl = e.target.closest('.smart-dropdown-item');
+            if (itemEl) {
+                setTimeout(function () {
+                    applyFmrDefaultUnit(row, itemEl);
+                }, 0);
+            }
+        });
+
+        hiddenInput.addEventListener('change', function () {
+            const val = hiddenInput.value;
+            if (!val) return;
+            const matchedItem = menu.querySelector(`.smart-dropdown-item[data-id="${val}"]`);
+            if (matchedItem) {
+                applyFmrDefaultUnit(row, matchedItem);
+            }
+        });
+    }
+
+    function recalcFmrBomQuantities() {
+        const bags = parseFloat(document.getElementById('fmr_batch_bags').value) || 0;
+        document.querySelectorAll('#fmrLinesContainer .fmr-qty-input[data-per-bag]').forEach(function (inp) {
+            const perBag = parseFloat(inp.dataset.perBag) || 0;
+            inp.value = (bags * perBag).toFixed(3);
+        });
+    }
+
+    function addManualFmrLineRow() {
+        const container = document.getElementById('fmrLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        const defaultUnitId = FMR_UNIT_OPTIONS.length ? FMR_UNIT_OPTIONS[0].id : '';
+        row.innerHTML = `
+            <div class="fmr-line-grid">
+                <div>
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="fmr_raw_material_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search fabric, zipper, webbing..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Unit *</label>
+                    <select name="fmr_unit_id[]" class="form-control fmr-unit-select">
+                        ${buildFmrUnitOptionsHtml(defaultUnitId)}
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Request Qty *</label>
+                    <input type="number" step="0.001" name="fmr_req_qty[]" class="form-control fmr-qty-input" value="10.000" min="0.001" required>
+                </div>
+                <div>
+                    <label class="form-label">Floor / Admin Note</label>
+                    <input type="text" name="fmr_remarks[]" class="form-control" placeholder="Shade / Roll note">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        if (typeof initSmartDropdowns === 'function') {
+            initSmartDropdowns(row);
+        }
+        bindFmrRowEvents(row);
+    }
+
+    function openFmrModal(tplId, woId, label, dailyCap) {
+        document.getElementById('fmr_wo_id').value = woId;
+        document.getElementById('fmrModalTitle').innerHTML = '<i class="fa-solid fa-dolly"></i> Request Materials (' + label + ')';
+        document.getElementById('fmr_batch_bags').value = dailyCap || 100;
+        const container = document.getElementById('fmrLinesContainer');
+        const tpl = document.getElementById(tplId);
+        const bomHtml = tpl ? tpl.innerHTML.trim() : '';
+        container.innerHTML = bomHtml;
+        recalcFmrBomQuantities();
+        if (!container.querySelector('.line-row-card')) {
+            addManualFmrLineRow();
+        }
+        openModal('fmrRequestModal');
+    }
+
+    function openAdminFmrModal(fmrId, fmrRef, woRef) {
+        document.getElementById('dec_fmr_id').value = fmrId;
+        document.getElementById('adminFmrSummary').textContent = 'Reviewing Request ' + fmrRef + ' for Work Order ' + woRef;
+        document.getElementById('dec_admin_notes').value = '';
+        openModal('adminFmrModal');
+    }
+
+    function openDailyLogModal(woId, label, remQty) {
+        document.getElementById('day_wo_id').value = woId;
+        document.getElementById('dayWoSummary').textContent = label + ' — Remaining Target: ' + remQty + ' pcs (Good bags will deduct from remaining & add to Stock)';
+        document.getElementById('day_good_bags').value = Math.min(90, parseInt(remQty) || 1);
+        document.getElementById('day_damaged_bags').value = 0;
+        document.getElementById('day_damage_reason').value = '';
+        document.getElementById('day_floor_notes').value = '';
+        openModal('dailyOutputModal');
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,788 @@
+{% extends "base.html" %}
+
+{% block title %}Suppliers & Requisitions | Procurement | BSK Bag ERP{% endblock %}
+{% block page_title %}Suppliers &amp; Material Requisitions{% endblock %}
+
+{% block app_menu %}
+    {% include "procurement/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+
+    .mr-modal { max-width: 860px; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .mr-line-grid {
+        display: grid;
+        grid-template-columns: 2.3fr 1fr 1fr 1.3fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+
+    /* Multi-Select Tag Input with Live Inventory Suggestions + Custom Entry */
+    .multi-tag-box {
+        position: relative;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background-color: #FFFFFF;
+        padding: 6px 10px;
+        min-height: 42px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        cursor: text;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .multi-tag-box:focus-within {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .specialty-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+        border-radius: 16px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .specialty-chip button {
+        background: none;
+        border: none;
+        color: #1D4ED8;
+        cursor: pointer;
+        font-size: 13px;
+        line-height: 1;
+        padding: 0 2px;
+    }
+    .specialty-chip button:hover {
+        color: var(--danger);
+    }
+    .multi-tag-input {
+        border: none;
+        outline: none;
+        flex: 1;
+        min-width: 180px;
+        height: 28px;
+        font-family: inherit;
+        font-size: 13px;
+        color: var(--text);
+        background: transparent;
+    }
+    .multi-tag-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        max-height: 220px;
+        overflow-y: auto;
+        z-index: 1700;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.15);
+    }
+    .multi-tag-menu.open { display: block; }
+    .multi-tag-custom-btn {
+        padding: 9px 12px;
+        background-color: #F0FDF4;
+        color: #15803D;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+        border-top: 1px solid #BBF7D0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .multi-tag-custom-btn:hover { background-color: #DCFCE7; }
+
+    @media (max-width: 768px) {
+        .mr-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Suppliers &amp; Material Requisitions</h2>
+        <p class="page-header-sub">Manage local &amp; import raw material vendors, payment terms, lead times, and factory material requisitions.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'suppliers' %}active{% endif %}"
+            data-tab-group="pr_tabs"
+            onclick="switchTab('pr_tabs', 'tab-suppliers', this)">
+        <i class="fa-solid fa-truck-field"></i> Suppliers Directory ({{ suppliers.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'requisitions' %}active{% endif %}"
+            data-tab-group="pr_tabs"
+            onclick="switchTab('pr_tabs', 'tab-requisitions', this)">
+        <i class="fa-solid fa-clipboard-list"></i> Material Requisitions ({{ requisitions.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Suppliers List -->
+<div id="tab-suppliers" class="ui-tab-pane {% if active_ui_tab == 'suppliers' %}active{% endif %}" data-tab-group="pr_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-truck-field"></i> Approved Suppliers</h3>
+            <div class="card-header-right">
+                <select id="supTypeFilter" class="filter-select" onchange="filterTableMulti('suppliersTable', 'supSearchInput', 'supTypeFilter')">
+                    <option value="">All Types</option>
+                    <option value="local">Local Vendor</option>
+                    <option value="import">International / Import</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="supSearchInput" class="live-search-input" placeholder="Search supplier, specialty, ID..." oninput="filterTableMulti('suppliersTable', 'supSearchInput', 'supTypeFilter')">
+                </div>
+                <a href="?export=suppliers" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                    title: 'Import Suppliers from Excel (.xlsx)',
+                    actionUrl: '{% url "procurement:suppliers_requisitions" %}',
+                    formType: 'import_suppliers',
+                    templateUrl: '?export=suppliers_template'
+                })">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openAddSupplierModal()">
+                    <i class="fa-solid fa-plus"></i> Add Supplier
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="suppliersTable">
+                <thead>
+                    <tr>
+                        <th>Ref ID</th>
+                        <th>Supplier &amp; Specialty</th>
+                        <th>Type</th>
+                        <th>Contact</th>
+                        <th>Terms &amp; Lead Time</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in suppliers %}
+                    <tr class="clickable-row" data-filter="{{ s.supplier_type|lower }}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><span class="badge badge-info">{{ s.reference_id }}</span></td>
+                        <td>
+                            <strong>{{ s.name }}</strong>
+                            {% if s.material_specialty %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ s.material_specialty }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if s.supplier_type == 'IMPORT' %}<span class="badge badge-purple">Import</span>
+                            {% else %}<span class="badge badge-info">Local</span>{% endif %}
+                        </td>
+                        <td>
+                            <div>{{ s.contact_person|default:"-" }}</div>
+                            {% if s.phone %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ s.phone }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <div>{{ s.payment_terms|default:"Standard" }}</div>
+                            <div style="font-size:11px;color:#059669;font-weight:600;">Lead: {{ s.lead_time_days }} Days</div>
+                        </td>
+                        <td>
+                            {% if s.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewSupplier({
+                                        ref: '{{ s.reference_id|escapejs }}',
+                                        name: '{{ s.name|escapejs }}',
+                                        type: '{{ s.get_supplier_type_display|escapejs }}',
+                                        specialty: '{{ s.material_specialty|escapejs }}',
+                                        contact: '{{ s.contact_person|escapejs }}',
+                                        phone: '{{ s.phone|escapejs }}',
+                                        email: '{{ s.email|escapejs }}',
+                                        country: '{% if s.country %}{{ s.country|escapejs }}{% endif %}',
+                                        currency: '{% if s.currency %}{{ s.currency|escapejs }}{% endif %}',
+                                        terms: '{{ s.payment_terms|escapejs }}',
+                                        lead: '{{ s.lead_time_days }} Days',
+                                        tax: '{{ s.tax_bin_no|escapejs }}',
+                                        bank: '{{ s.bank_details|escapejs }}',
+                                        address: '{{ s.address|escapejs }}',
+                                        status: '{% if s.is_active %}Active{% else %}Archived{% endif %}'
+                                    })">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditSupplierModal({
+                                        id: '{{ s.id }}',
+                                        ref: '{{ s.reference_id|escapejs }}',
+                                        name: '{{ s.name|escapejs }}',
+                                        type: '{{ s.supplier_type }}',
+                                        specialty: '{{ s.material_specialty|escapejs }}',
+                                        contact: '{{ s.contact_person|escapejs }}',
+                                        phone: '{{ s.phone|escapejs }}',
+                                        email: '{{ s.email|escapejs }}',
+                                        countryId: '{{ s.country.id|default:"" }}',
+                                        countryDisp: '{% if s.country %}{{ s.country|escapejs }}{% endif %}',
+                                        currencyId: '{{ s.currency.id|default:"" }}',
+                                        currencyDisp: '{% if s.currency %}{{ s.currency|escapejs }}{% endif %}',
+                                        terms: '{{ s.payment_terms|escapejs }}',
+                                        lead: '{{ s.lead_time_days }}',
+                                        tax: '{{ s.tax_bin_no|escapejs }}',
+                                        bank: '{{ s.bank_details|escapejs }}',
+                                        address: '{{ s.address|escapejs }}'
+                                    })">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if s.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Supplier?',
+                                        message: 'Are you sure you want to archive {{ s.reference_id|escapejs }} ({{ s.name|escapejs }})?',
+                                        actionUrl: '{% url "procurement:suppliers_requisitions" %}',
+                                        formType: 'archive_supplier',
+                                        idField: 'sup_id',
+                                        idValue: '{{ s.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Supplier?',
+                                        message: 'Are you sure you want to unarchive {{ s.reference_id|escapejs }} ({{ s.name|escapejs }})?',
+                                        actionUrl: '{% url "procurement:suppliers_requisitions" %}',
+                                        formType: 'unarchive_supplier',
+                                        idField: 'sup_id',
+                                        idValue: '{{ s.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No suppliers yet. Click "+ Add Supplier" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Material Requisitions -->
+<div id="tab-requisitions" class="ui-tab-pane {% if active_ui_tab == 'requisitions' %}active{% endif %}" data-tab-group="pr_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-clipboard-list"></i> Material Requisitions (MR)</h3>
+            <div class="card-header-right">
+                <select id="mrPriorityFilter" class="filter-select" onchange="filterTableMulti('mrTable', 'mrSearchInput', 'mrPriorityFilter')">
+                    <option value="">All Priorities</option>
+                    <option value="normal">Normal</option>
+                    <option value="urgent">Urgent</option>
+                    <option value="critical">Critical</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="mrSearchInput" class="live-search-input" placeholder="Search MR ID, department, SO..." oninput="filterTableMulti('mrTable', 'mrSearchInput', 'mrPriorityFilter')">
+                </div>
+                <a href="?export=requisitions" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-primary" onclick="openModal('newMrModal')">
+                    <i class="fa-solid fa-plus"></i> New Requisition
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="mrTable">
+                <thead>
+                    <tr>
+                        <th>MR ID</th>
+                        <th>Department</th>
+                        <th>Linked Sales Order</th>
+                        <th>Required By</th>
+                        <th>Materials</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mr in requisitions %}
+                    <tr data-filter="{{ mr.priority|lower }}">
+                        <td><span class="badge badge-info">{{ mr.reference_id }}</span></td>
+                        <td><strong>{{ mr.department }}</strong></td>
+                        <td>{% if mr.sales_order %}<span class="badge badge-purple">{{ mr.sales_order.reference_id }}</span>{% else %}General Stock{% endif %}</td>
+                        <td>{{ mr.required_by_date|date:"Y-m-d"|default:"-" }}</td>
+                        <td>
+                            <strong>{{ mr.lines.count }} Item(s)</strong>
+                            <div style="font-size:11px;color:var(--secondary-text);">
+                                {% for l in mr.lines.all %}{{ l.raw_material.name }} ({{ l.required_quantity|floatformat:0 }} {{ l.raw_material.unit.short_code }}){% if not forloop.last %}, {% endif %}{% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            {% if mr.priority == 'CRITICAL' %}<span class="badge badge-danger">Critical</span>
+                            {% elif mr.priority == 'URGENT' %}<span class="badge badge-warning">Urgent</span>
+                            {% else %}<span class="badge badge-info">Normal</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if mr.status == 'PO_CREATED' %}<span class="badge badge-success">PO Created</span>
+                            {% else %}<span class="badge badge-purple">{{ mr.get_status_display }}</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No material requisitions yet. Click "+ New Requisition" to request materials.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit Supplier -->
+<div class="erp-modal-backdrop" id="supplierModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="supModalTitle"><i class="fa-solid fa-truck-field"></i> Add Supplier</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('supplierModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:suppliers_requisitions' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="sup_form_type" value="add_supplier">
+            <input type="hidden" name="sup_id" id="sup_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Supplier ID</label>
+                        <input type="text" id="sup_ref_display" class="form-control" value="Auto-Generated (SUP-XXXXX)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_name">Supplier / Mill Name *</label>
+                        <input type="text" id="sup_name" name="sup_name" class="form-control" placeholder="e.g. Padma Weaving & Fabrics Ltd." required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_type">Supplier Type *</label>
+                        <select id="sup_type" name="sup_type" class="form-control">
+                            {% for code, label in supplier_types %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_contact">Contact Person</label>
+                        <input type="text" id="sup_contact" name="sup_contact" class="form-control" placeholder="Sales manager name">
+                    </div>
+                </div>
+
+                <!-- MULTI-SELECT MATERIAL SPECIALTY (Inventory Suggestions + Manual Entry) -->
+                <div class="form-group">
+                    <label class="form-label">Material Specialty (Select 2 or more from Inventory, or type custom &amp; press Enter)</label>
+                    <input type="hidden" name="sup_specialty" id="sup_specialty" value="">
+                    <div class="multi-tag-box" id="specialtyTagBox" onclick="document.getElementById('specialtySearchInput').focus()">
+                        <div id="specialtyChipsContainer" style="display:contents;"></div>
+                        <input type="text" id="specialtySearchInput" class="multi-tag-input" placeholder="Search or type raw material (e.g. Nylon Fabric, YKK Zipper)..." autocomplete="off">
+                        <div class="multi-tag-menu" id="specialtyDropdownMenu">
+                            <div id="specialtyOptionsList"></div>
+                            <div class="multi-tag-custom-btn" id="specialtyAddCustomBtn" style="display:none;" onclick="addCustomSpecialtyFromInput()">
+                                <i class="fa-solid fa-plus-circle"></i> <span id="specialtyAddCustomText">Add custom</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="sup_phone">Phone / WhatsApp</label>
+                        <input type="text" id="sup_phone" name="sup_phone" class="form-control" placeholder="+880...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_email">Email</label>
+                        <input type="email" id="sup_email" name="sup_email" class="form-control" placeholder="vendor@company.com">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Country</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'country' %}">
+                            <input type="hidden" name="sup_country_id" id="sup_country_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="sup_country_display" class="form-control smart-dropdown-search" placeholder="Search country..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Billing Currency</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="sup_currency_id" id="sup_currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="sup_currency_display" class="form-control smart-dropdown-search" placeholder="Search currency (BDT, USD)..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_payment_terms">Payment Terms</label>
+                        <input type="text" id="sup_payment_terms" name="sup_payment_terms" class="form-control" placeholder="e.g. Net 30 Days, L/C at Sight">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_lead_time">Avg. Lead Time (Days)</label>
+                        <input type="number" id="sup_lead_time" name="sup_lead_time" class="form-control" value="7" min="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_tax_bin">BIN / Tax / Registration No.</label>
+                        <input type="text" id="sup_tax_bin" name="sup_tax_bin" class="form-control" placeholder="Optional BIN / TIN">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="sup_bank_details">Bank / SWIFT Account</label>
+                        <input type="text" id="sup_bank_details" name="sup_bank_details" class="form-control" placeholder="Bank Name, A/C No, SWIFT">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="sup_address">Factory / Office Address</label>
+                    <textarea id="sup_address" name="sup_address" class="form-control" placeholder="Full vendor address"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('supplierModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Supplier</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Create Multi-Line Material Requisition -->
+<div class="erp-modal-backdrop" id="newMrModal">
+    <div class="erp-modal mr-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-clipboard-list"></i> New Material Requisition (MR)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newMrModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:suppliers_requisitions' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_requisition">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="mr_department">Requesting Department *</label>
+                        <input type="text" id="mr_department" name="mr_department" class="form-control" value="Production & Cutting" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Linked Sales Order (Optional)</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'sales_order' %}">
+                            <input type="hidden" name="mr_sales_order_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search SO-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mr_date">Requisition Date *</label>
+                        <input type="date" id="mr_date" name="mr_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mr_required_by">Required By Date</label>
+                        <input type="date" id="mr_required_by" name="mr_required_by" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="mr_priority">Priority Level</label>
+                        <select id="mr_priority" name="mr_priority" class="form-control">
+                            {% for code, label in priority_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Required Raw Materials</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addMrLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Material
+                        </button>
+                    </div>
+                    <div id="mrLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="mr_notes">Requisition Notes</label>
+                    <textarea id="mr_notes" name="mr_notes" class="form-control" placeholder="Color shade batch, urgent cutting line notes..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newMrModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Submit Requisition</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: View Supplier Details -->
+<div class="erp-modal-backdrop" id="viewSupplierModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="vsTitle"><i class="fa-solid fa-truck-field"></i> Supplier Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewSupplierModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-detail-grid" id="vsGrid"></div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Bank Details &amp; Address</div>
+                <div class="view-detail-value" id="vsExtra" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewSupplierModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // --- MULTI-SELECT MATERIAL SPECIALTY (Inventory Suggestions + Manual Entry) ---
+    let selectedSpecialties = [];
+    let specialtyDebounce = null;
+
+    function renderSpecialtyChips() {
+        const container = document.getElementById('specialtyChipsContainer');
+        const hiddenInput = document.getElementById('sup_specialty');
+        container.innerHTML = '';
+        selectedSpecialties.forEach(function (tag, idx) {
+            const chip = document.createElement('span');
+            chip.className = 'specialty-chip';
+            chip.innerHTML = `<span>${tag}</span><button type="button" onclick="removeSpecialtyTag(${idx})" title="Remove">&times;</button>`;
+            container.appendChild(chip);
+        });
+        hiddenInput.value = selectedSpecialties.join(', ');
+    }
+
+    function addSpecialtyTag(val) {
+        const clean = (val || '').trim();
+        if (!clean) return;
+        if (!selectedSpecialties.some(t => t.toLowerCase() === clean.toLowerCase())) {
+            selectedSpecialties.push(clean);
+            renderSpecialtyChips();
+        }
+        const input = document.getElementById('specialtySearchInput');
+        input.value = '';
+        document.getElementById('specialtyAddCustomBtn').style.display = 'none';
+        input.focus();
+    }
+
+    function removeSpecialtyTag(idx) {
+        selectedSpecialties.splice(idx, 1);
+        renderSpecialtyChips();
+    }
+
+    function addCustomSpecialtyFromInput() {
+        const input = document.getElementById('specialtySearchInput');
+        addSpecialtyTag(input.value);
+        fetchSpecialtySuggestions('');
+    }
+
+    function fetchSpecialtySuggestions(queryText) {
+        const menu = document.getElementById('specialtyDropdownMenu');
+        const listEl = document.getElementById('specialtyOptionsList');
+        const customBtn = document.getElementById('specialtyAddCustomBtn');
+        const customText = document.getElementById('specialtyAddCustomText');
+
+        const url = "{% url 'core:lookup_dropdown' 'material_specialty' %}?q=" + encodeURIComponent(queryText || '');
+        menu.classList.add('open');
+
+        if (queryText && queryText.trim().length > 0) {
+            customBtn.style.display = 'flex';
+            customText.textContent = 'Add "' + queryText.trim() + '" (Custom Material)';
+        } else {
+            customBtn.style.display = 'none';
+        }
+
+        htmx.ajax('GET', url, { target: listEl, swap: 'innerHTML' });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const box = document.getElementById('specialtyTagBox');
+        const input = document.getElementById('specialtySearchInput');
+        const menu = document.getElementById('specialtyDropdownMenu');
+        const listEl = document.getElementById('specialtyOptionsList');
+
+        if (input && menu && listEl) {
+            input.addEventListener('focus', function () {
+                fetchSpecialtySuggestions(input.value.trim());
+            });
+            input.addEventListener('input', function () {
+                clearTimeout(specialtyDebounce);
+                specialtyDebounce = setTimeout(function () {
+                    fetchSpecialtySuggestions(input.value.trim());
+                }, 200);
+            });
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (input.value.trim()) {
+                        addSpecialtyTag(input.value);
+                        fetchSpecialtySuggestions('');
+                    }
+                } else if (e.key === 'Backspace' && !input.value && selectedSpecialties.length > 0) {
+                    selectedSpecialties.pop();
+                    renderSpecialtyChips();
+                } else if (e.key === 'Escape') {
+                    menu.classList.remove('open');
+                }
+            });
+
+            listEl.addEventListener('click', function (e) {
+                const item = e.target.closest('.smart-dropdown-item');
+                if (item) {
+                    addSpecialtyTag(item.dataset.display || item.dataset.id);
+                    fetchSpecialtySuggestions('');
+                }
+            });
+
+            document.addEventListener('click', function (e) {
+                if (box && !box.contains(e.target)) {
+                    menu.classList.remove('open');
+                }
+            });
+        }
+        addMrLineRow();
+    });
+
+    function openAddSupplierModal() {
+        document.getElementById('supModalTitle').innerHTML = '<i class="fa-solid fa-truck-field"></i> Add Supplier';
+        document.getElementById('sup_form_type').value = 'add_supplier';
+        document.getElementById('sup_id').value = '';
+        document.getElementById('sup_ref_display').value = 'Auto-Generated (SUP-XXXXX)';
+        document.getElementById('sup_name').value = '';
+        document.getElementById('sup_type').value = 'LOCAL';
+        selectedSpecialties = [];
+        renderSpecialtyChips();
+        document.getElementById('specialtySearchInput').value = '';
+        document.getElementById('sup_contact').value = '';
+        document.getElementById('sup_phone').value = '';
+        document.getElementById('sup_email').value = '';
+        document.getElementById('sup_country_id').value = '';
+        document.getElementById('sup_country_display').value = '';
+        document.getElementById('sup_currency_id').value = '';
+        document.getElementById('sup_currency_display').value = '';
+        document.getElementById('sup_payment_terms').value = 'Net 30 Days';
+        document.getElementById('sup_lead_time').value = '7';
+        document.getElementById('sup_tax_bin').value = '';
+        document.getElementById('sup_bank_details').value = '';
+        document.getElementById('sup_address').value = '';
+        openModal('supplierModal');
+    }
+
+    function openEditSupplierModal(d) {
+        document.getElementById('supModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Supplier (' + d.ref + ')';
+        document.getElementById('sup_form_type').value = 'edit_supplier';
+        document.getElementById('sup_id').value = d.id;
+        document.getElementById('sup_ref_display').value = d.ref;
+        document.getElementById('sup_name').value = d.name;
+        document.getElementById('sup_type').value = d.type;
+        selectedSpecialties = d.specialty ? d.specialty.split(',').map(s => s.trim()).filter(Boolean) : [];
+        renderSpecialtyChips();
+        document.getElementById('specialtySearchInput').value = '';
+        document.getElementById('sup_contact').value = d.contact;
+        document.getElementById('sup_phone').value = d.phone;
+        document.getElementById('sup_email').value = d.email;
+        document.getElementById('sup_country_id').value = d.countryId;
+        document.getElementById('sup_country_display').value = d.countryDisp;
+        document.getElementById('sup_currency_id').value = d.currencyId;
+        document.getElementById('sup_currency_display').value = d.currencyDisp;
+        document.getElementById('sup_payment_terms').value = d.terms;
+        document.getElementById('sup_lead_time').value = d.lead;
+        document.getElementById('sup_tax_bin').value = d.tax;
+        document.getElementById('sup_bank_details').value = d.bank;
+        document.getElementById('sup_address').value = d.address;
+        openModal('supplierModal');
+    }
+
+    function viewSupplier(d) {
+        document.getElementById('vsTitle').innerHTML = '<i class="fa-solid fa-truck-field"></i> ' + d.ref + ' - ' + d.name;
+        document.getElementById('vsGrid').innerHTML = `
+            <div class="view-detail-item"><div class="view-detail-label">Supplier Type</div><div class="view-detail-value">${d.type}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Status</div><div class="view-detail-value">${d.status}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Material Specialty</div><div class="view-detail-value">${d.specialty || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Contact Person</div><div class="view-detail-value">${d.contact || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Phone / Email</div><div class="view-detail-value">${d.phone || '-'} ${d.email ? '(' + d.email + ')' : ''}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Country &amp; Currency</div><div class="view-detail-value">${d.country || '-'} / ${d.currency || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Payment Terms</div><div class="view-detail-value">${d.terms || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Lead Time &amp; BIN</div><div class="view-detail-value">${d.lead} ${d.tax ? '(' + d.tax + ')' : ''}</div></div>
+        `;
+        document.getElementById('vsExtra').textContent = [d.bank, d.address].filter(Boolean).join(' | ') || 'No bank or address notes.';
+        openModal('viewSupplierModal');
+    }
+
+    function addMrLineRow() {
+        const container = document.getElementById('mrLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="mr-line-grid">
+                <div>
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="mr_raw_material_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search fabric, zipper..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Required Qty *</label>
+                    <input type="number" step="0.001" name="mr_quantity[]" class="form-control" value="100" required>
+                </div>
+                <div>
+                    <label class="form-label">Est. Unit Cost</label>
+                    <input type="number" step="0.01" name="mr_unit_cost[]" class="form-control" value="0.00">
+                </div>
+                <div>
+                    <label class="form-label">Remarks</label>
+                    <input type="text" name="mr_remarks[]" class="form-control" placeholder="Shade / Lot">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+    }
+</script>
+{% endblock %}

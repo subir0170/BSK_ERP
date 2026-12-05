@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Manufacturing Overview | BSK Bag ERP{% endblock %}
+{% block page_title %}Manufacturing &amp; Production Overview{% endblock %}
+
+{% block app_menu %}
+    {% include "manufacturing/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .modern-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .modern-kpi-card {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .mk-label { font-size: 11px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.5px; }
+    .mk-value { font-size: 26px; font-weight: 800; margin: 4px 0 2px; line-height: 1.2; }
+    .mk-sub { font-size: 12px; color: var(--secondary-text); font-weight: 500; }
+    .mk-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+
+    .mk-green  .mk-value { color: #059669; }
+    .mk-green  .mk-icon  { background-color: #D1FAE5; color: #059669; }
+    .mk-purple .mk-value { color: #4F46E5; }
+    .mk-purple .mk-icon  { background-color: #E0E7FF; color: #4F46E5; }
+    .mk-blue   .mk-value { color: #0284C7; }
+    .mk-blue   .mk-icon  { background-color: #E0F2FE; color: #0284C7; }
+    .mk-amber  .mk-value { color: #D97706; }
+    .mk-amber  .mk-icon  { background-color: #FEF3C7; color: #D97706; }
+
+    .hub-link { font-size: 13px; font-weight: 600; color: var(--purple); text-decoration: none; }
+    .hub-link:hover { text-decoration: underline; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Manufacturing &amp; Daily Production Control</h2>
+        <p class="page-header-sub">Track Admin work orders, PM daily material requests, warehouse issues, and day-end good vs damaged bag reports.</p>
+    </div>
+</div>
+
+<div class="modern-kpi-grid">
+    <div class="modern-kpi-card mk-green">
+        <div>
+            <div class="mk-label">Good Bags Produced</div>
+            <div class="mk-value">{{ total_completed|floatformat:0 }}</div>
+            <div class="mk-sub">Out of {{ total_target|floatformat:0 }} Target pcs</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-blue">
+        <div>
+            <div class="mk-label">Active Work Orders</div>
+            <div class="mk-value">{{ active_wos }}</div>
+            <div class="mk-sub">Damaged Units: {{ total_rejected|floatformat:0 }} pcs</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-industry"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-amber">
+        <div>
+            <div class="mk-label">Pending Admin Approval</div>
+            <div class="mk-value">{{ pending_admin_reqs }}</div>
+            <div class="mk-sub">PM Material Requests</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-user-check"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-purple">
+        <div>
+            <div class="mk-label">Waiting Warehouse Issue</div>
+            <div class="mk-value">{{ pending_wh_reqs }}</div>
+            <div class="mk-sub">Approved for Floor Release</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-boxes-packing"></i></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-industry"></i> Active Production Work Orders</h3>
+        <a href="{% url 'manufacturing:work_orders_production' %}" class="hub-link">Open Floor Control &rarr;</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Work Order</th>
+                    <th>Bag Design</th>
+                    <th>Good Produced</th>
+                    <th>Remaining Left</th>
+                    <th>Damaged</th>
+                    <th class="col-actions">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for wo in recent_wos %}
+                <tr>
+                    <td><span class="badge badge-info">{{ wo.reference_id }}</span></td>
+                    <td><strong>{{ wo.design_version.version_code }}</strong> &mdash; {{ wo.product.name }}</td>
+                    <td><span class="badge badge-success">{{ wo.completed_quantity|floatformat:0 }} pcs</span></td>
+                    <td><strong>{{ wo.remaining_quantity|floatformat:0 }} pcs</strong></td>
+                    <td>{{ wo.rejected_quantity|floatformat:0 }} pcs</td>
+                    <td class="col-actions"><span class="badge badge-purple">{{ wo.get_status_display }}</span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:20px;">No production work orders yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,463 @@
+{% extends "base.html" %}
+
+{% block title %}RFQ & Vendor Quotes | Procurement | BSK Bag ERP{% endblock %}
+{% block page_title %}Multi-Vendor RFQ &amp; Tender Awarding{% endblock %}
+
+{% block app_menu %}
+    {% include "procurement/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 880px; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .rfq-line-grid {
+        display: grid;
+        grid-template-columns: 2.3fr 1fr 1.6fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    .rfq-card {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: #FFFFFF;
+        padding: 18px;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .rfq-card-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #F1F5F9;
+        margin-bottom: 14px;
+    }
+    .winner-banner {
+        background-color: #F0FDF4;
+        border: 1px solid #BBF7D0;
+        color: #166534;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        font-size: 13px;
+    }
+    @media (max-width: 768px) {
+        .rfq-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Multi-Vendor RFQ &amp; Vendor Comparison</h2>
+        <p class="page-header-sub">Collect quotes from 3+ vendors, compare prices &amp; delivery dates, award a winner with reason notes, and auto-issue a PO.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="?export=rfqs" class="btn btn-excel">
+            <i class="fa-solid fa-file-excel"></i> Export RFQs (.xlsx)
+        </a>
+        <button type="button" class="btn btn-primary" onclick="openModal('newRfqModal')">
+            <i class="fa-solid fa-plus"></i> Start New RFQ
+        </button>
+    </div>
+</div>
+
+<!-- Filter & Search Bar -->
+<div class="card" style="padding:14px 18px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <strong style="font-size:14px;"><i class="fa-solid fa-scale-balanced" style="color:var(--primary);margin-right:6px;"></i> Active &amp; Awarded RFQs ({{ rfqs.count }})</strong>
+        <div class="card-header-right">
+            <select id="rfqStatusFilter" class="filter-select" onchange="filterRfqCards()">
+                <option value="">All RFQs</option>
+                <option value="open">Open for Quotes</option>
+                <option value="awarded">Awarded to Winner</option>
+            </select>
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="rfqSearchInput" class="live-search-input" placeholder="Search RFQ ID, material, vendor..." oninput="filterRfqCards()">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- RFQ Cards List -->
+<div id="rfqCardsContainer">
+    {% for r in rfqs %}
+    <div class="rfq-card" data-status="{{ r.status|lower }}">
+        <div class="rfq-card-top">
+            <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span class="badge badge-info">{{ r.reference_id }}</span>
+                    <strong style="font-size:16px;">{{ r.title }}</strong>
+                    {% if r.status == 'AWARDED' %}
+                        <span class="badge badge-success"><i class="fa-solid fa-trophy" style="margin-right:4px;"></i> Awarded</span>
+                    {% else %}
+                        <span class="badge badge-warning">Open ({{ r.vendor_quotes.count }} Vendor Quotes)</span>
+                    {% endif %}
+                </div>
+                <div style="font-size:12px;color:var(--secondary-text);margin-top:4px;">
+                    Date: <strong>{{ r.rfq_date|date:"Y-m-d" }}</strong>
+                    {% if r.submission_deadline %} &bull; Deadline: <strong>{{ r.submission_deadline|date:"Y-m-d" }}</strong>{% endif %}
+                    {% if r.sales_order %} &bull; For Sales Order: <strong>{{ r.sales_order.reference_id }}</strong>{% endif %}
+                </div>
+            </div>
+            <div>
+                {% if r.status == 'OPEN' %}
+                <button type="button" class="btn btn-dark" style="height:34px;font-size:12.5px;"
+                    onclick="openAddVendorQuoteModal('rfq-tpl-{{ r.id }}', '{{ r.id }}', '{{ r.reference_id|escapejs }} - {{ r.title|escapejs }}')">
+                    <i class="fa-solid fa-plus"></i> Add Vendor Quote ({{ r.vendor_quotes.count }})
+                </button>
+                {% else %}
+                <a href="{% url 'procurement:purchase_orders_grn' %}" class="btn btn-success" style="height:34px;font-size:12.5px;">
+                    <i class="fa-solid fa-truck-ramp-box"></i> Go to PO / Receive Inventory
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if r.status == 'AWARDED' and r.awarded_vendor_quote %}
+        <div class="winner-banner">
+            <i class="fa-solid fa-trophy"></i> <strong>Winner Awarded:</strong> {{ r.awarded_vendor_quote.supplier.name }}
+            ({{ r.currency.symbol }}{{ r.awarded_vendor_quote.total_quoted_amount|floatformat:2 }})
+            &mdash; <strong>Admin Reason Note:</strong> <em>"{{ r.award_reason }}"</em>
+        </div>
+        {% endif %}
+
+        <!-- Materials Requested in this RFQ -->
+        <div style="margin-bottom:12px;font-size:12.5px;">
+            <strong>Requested Materials:</strong>
+            {% for l in r.lines.all %}
+                <span class="badge badge-purple" style="margin-left:4px;">
+                    {{ l.raw_material.name }}: {{ l.required_quantity|floatformat:2 }} {{ l.raw_material.unit.short_code }}
+                </span>
+            {% endfor %}
+        </div>
+
+        <!-- Vendor Quotes Comparison Table -->
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Vendor / Supplier</th>
+                        <th>Itemized Unit Prices</th>
+                        <th>Total Quoted Price</th>
+                        <th>Delivery Date &amp; Days</th>
+                        <th>Payment Terms</th>
+                        <th>Status</th>
+                        <th class="col-actions">Admin Decision</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for vq in r.vendor_quotes.all %}
+                    <tr {% if vq.status == 'WINNER' %}style="background-color:#F0FDF4;"{% endif %}>
+                        <td>
+                            <strong>{{ vq.supplier.name }}</strong>
+                            <div style="font-size:11px;color:var(--secondary-text);">{{ vq.supplier.reference_id }} {% if vq.vendor_quote_ref %}&bull; Ref: {{ vq.vendor_quote_ref }}{% endif %}</div>
+                        </td>
+                        <td>
+                            {% for vl in vq.lines.all %}
+                                <div style="font-size:12px;">{{ vl.raw_material.name }}: <strong>{{ r.currency.symbol }}{{ vl.unit_price|floatformat:2 }}</strong></div>
+                            {% endfor %}
+                        </td>
+                        <td><strong style="font-size:14px;">{{ r.currency.symbol }}{{ vq.total_quoted_amount|floatformat:2 }}</strong></td>
+                        <td>
+                            <div>{{ vq.promised_delivery_date|date:"Y-m-d"|default:"-" }}</div>
+                            <div style="font-size:11px;color:#0284C7;font-weight:600;">{{ vq.delivery_days }} Days</div>
+                        </td>
+                        <td>{{ vq.payment_terms|default:"-" }}</td>
+                        <td>
+                            {% if vq.status == 'WINNER' %}<span class="badge badge-success"><i class="fa-solid fa-trophy" style="margin-right:4px;"></i> Winner</span>
+                            {% elif vq.status == 'NOT_SELECTED' %}<span class="badge badge-danger">Not Selected</span>
+                            {% else %}<span class="badge badge-info">Submitted</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            {% if r.status == 'OPEN' %}
+                            <button type="button" class="btn-icon btn-icon-restore"
+                                onclick="openAwardModal('{{ vq.id }}', '{{ vq.supplier.name|escapejs }}', '{{ r.currency.symbol }}{{ vq.total_quoted_amount|floatformat:2 }}', '{{ r.reference_id|escapejs }}')">
+                                <i class="fa-solid fa-award"></i> Award Winner
+                            </button>
+                            {% else %}
+                                {% if vq.status == 'WINNER' %}<span style="font-size:12px;font-weight:700;color:var(--success);">PO Auto-Created</span>{% else %}-{% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" style="text-align:center;color:var(--secondary-text);padding:18px;">
+                            No vendor quotes added yet. Click <strong>"+ Add Vendor Quote"</strong> above to enter bids from 3+ vendors.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Hidden Material Price Inputs Template for Adding a Vendor Quote to this RFQ -->
+    <div id="rfq-tpl-{{ r.id }}" style="display:none;">
+        {% for l in r.lines.all %}
+        <div class="line-row-card">
+            <input type="hidden" name="vq_rfq_line_id[]" value="{{ l.id }}">
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:center;">
+                <div>
+                    <strong>{{ l.raw_material.reference_id }} - {{ l.raw_material.name }}</strong>
+                    <div style="font-size:12px;color:var(--secondary-text);">Required Qty: <strong>{{ l.required_quantity|floatformat:2 }} {{ l.raw_material.unit.short_code }}</strong> {{ l.target_spec }}</div>
+                </div>
+                <div>
+                    <label class="form-label">Vendor Unit Price ({{ r.currency.symbol }}) *</label>
+                    <input type="number" step="0.01" name="vq_unit_price[]" class="form-control" placeholder="0.00" required>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% empty %}
+    <div class="card" style="text-align:center;padding:36px;color:var(--secondary-text);">
+        No RFQs started yet. Click <strong>"+ Start New RFQ"</strong> to request quotes from multiple vendors.
+    </div>
+    {% endfor %}
+</div>
+
+<!-- MODAL 1: Start New Multi-Material RFQ -->
+<div class="erp-modal-backdrop" id="newRfqModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-scale-balanced"></i> Start New Multi-Material RFQ</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newRfqModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:rfq_tenders' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_rfq">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="rfq_title">RFQ Title / Tender Subject *</label>
+                        <input type="text" id="rfq_title" name="rfq_title" class="form-control" placeholder="e.g. 1680D Nylon & YKK Zipper Bulk Quote" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Currency *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="rfq_currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search currency (BDT, USD)..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="rfq_date">RFQ Issue Date *</label>
+                        <input type="date" id="rfq_date" name="rfq_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="rfq_deadline">Quote Submission Deadline</label>
+                        <input type="date" id="rfq_deadline" name="rfq_deadline" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Link Sales Order (Optional)</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'sales_order' %}">
+                            <input type="hidden" name="rfq_so_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search SO-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Raw Materials for Quotation</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addRfqLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Another Material
+                        </button>
+                    </div>
+                    <div id="rfqLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="rfq_notes">RFQ Terms &amp; Notes</label>
+                    <textarea id="rfq_notes" name="rfq_notes" class="form-control" placeholder="Quality testing standard, delivery location..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newRfqModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Create RFQ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add Vendor Quote / Bid to RFQ -->
+<div class="erp-modal-backdrop" id="addVendorQuoteModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="vqModalTitle"><i class="fa-solid fa-file-signature"></i> Add Vendor Quotation</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('addVendorQuoteModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:rfq_tenders' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_vendor_quote">
+            <input type="hidden" name="vq_rfq_id" id="vq_rfq_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Select Vendor / Supplier *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'supplier' %}">
+                            <input type="hidden" name="vq_supplier_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search supplier..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vq_vendor_ref">Vendor Quote Ref No.</label>
+                        <input type="text" id="vq_vendor_ref" name="vq_vendor_ref" class="form-control" placeholder="e.g. QT-8891">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vq_delivery_date">Promised Delivery Date *</label>
+                        <input type="date" id="vq_delivery_date" name="vq_delivery_date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vq_delivery_days">Delivery Lead Time (Days)</label>
+                        <input type="number" id="vq_delivery_days" name="vq_delivery_days" class="form-control" value="7" min="1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="vq_payment_terms">Offered Payment Terms</label>
+                        <input type="text" id="vq_payment_terms" name="vq_payment_terms" class="form-control" placeholder="e.g. Net 30 Days, 30% Advance">
+                    </div>
+                </div>
+
+                <div class="line-items-box" id="vqPricesContainer"></div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="vq_notes">Vendor Offer Remarks</label>
+                    <input type="text" id="vq_notes" name="vq_notes" class="form-control" placeholder="Sample availability, warranty, transport included...">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addVendorQuoteModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Vendor Quote</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Admin Award Winner + Winning Reason Note -->
+<div class="erp-modal-backdrop" id="awardWinnerModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-trophy" style="color:var(--success);"></i> Award Winning Vendor</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('awardWinnerModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:rfq_tenders' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="award_winner">
+            <input type="hidden" name="award_vq_id" id="award_vq_id" value="">
+            <div class="erp-modal-body">
+                <div style="background:#F0FDF4;border:1px solid #BBF7D0;color:#166534;padding:12px;border-radius:8px;margin-bottom:14px;font-size:13px;">
+                    <strong id="awardVendorSummary"></strong><br>
+                    <span style="font-size:12px;">Confirming will automatically create an <strong>Issued Purchase Order (PO)</strong> for this vendor.</span>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="award_reason">Why was this vendor awarded? (Admin Note) *</label>
+                    <textarea id="award_reason" name="award_reason" class="form-control" placeholder="e.g. Lowest unit price, fastest 5-day delivery guarantee, and approved lab test report." required></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('awardWinnerModal')">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-trophy"></i> Confirm Award &amp; Issue PO</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function addRfqLineRow() {
+        const container = document.getElementById('rfqLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="rfq-line-grid">
+                <div>
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="rfq_raw_material_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search raw material..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Required Qty *</label>
+                    <input type="number" step="0.001" name="rfq_quantity[]" class="form-control" value="500" required>
+                </div>
+                <div>
+                    <label class="form-label">Target Spec / Shade</label>
+                    <input type="text" name="rfq_target_spec[]" class="form-control" placeholder="e.g. Waterproof PU, Black">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+    }
+
+    function openAddVendorQuoteModal(tplId, rfqId, title) {
+        document.getElementById('vq_rfq_id').value = rfqId;
+        document.getElementById('vqModalTitle').innerHTML = '<i class="fa-solid fa-file-signature"></i> Add Vendor Quote (' + title + ')';
+        const tpl = document.getElementById(tplId);
+        document.getElementById('vqPricesContainer').innerHTML = tpl ? tpl.innerHTML : '';
+        openModal('addVendorQuoteModal');
+    }
+
+    function openAwardModal(vqId, supplierName, totalPrice, rfqRef) {
+        document.getElementById('award_vq_id').value = vqId;
+        document.getElementById('awardVendorSummary').textContent = 'Winner: ' + supplierName + ' (' + totalPrice + ') for ' + rfqRef;
+        document.getElementById('award_reason').value = '';
+        openModal('awardWinnerModal');
+    }
+
+    function filterRfqCards() {
+        const q = (document.getElementById('rfqSearchInput').value || '').toLowerCase().trim();
+        const st = (document.getElementById('rfqStatusFilter').value || '').toLowerCase().trim();
+        document.querySelectorAll('#rfqCardsContainer .rfq-card').forEach(function (card) {
+            const matchesQ = !q || card.textContent.toLowerCase().includes(q);
+            const matchesSt = !st || (card.dataset.status || '').toLowerCase() === st;
+            card.style.display = (matchesQ && matchesSt) ? '' : 'none';
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        addRfqLineRow();
+    });
+</script>
+{% endblock %}

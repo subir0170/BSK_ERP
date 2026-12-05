@@ -1,0 +1,138 @@
+<style>
+    @keyframes mfgBarPopIn {
+        0% {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .mfg-submenu-bar {
+        background-color: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        animation: mfgBarPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .mfg-submenu-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .mfg-submenu-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: var(--secondary-text);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.16s ease,
+                    color 0.16s ease,
+                    border-color 0.16s ease,
+                    box-shadow 0.18s ease;
+    }
+
+    .mfg-submenu-pill i {
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .mfg-submenu-pill:hover {
+            background-color: #F1F5F9;
+            color: var(--text);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        }
+
+        .mfg-submenu-pill:hover i {
+            transform: scale(1.14) rotate(-5deg);
+            color: var(--primary);
+            opacity: 1;
+        }
+    }
+
+    .mfg-submenu-pill:active {
+        transform: translateY(0) scale(0.99);
+    }
+
+    .mfg-submenu-pill.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
+    }
+
+    .mfg-submenu-pill.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mfg-submenu-bar,
+        .mfg-submenu-pill,
+        .mfg-submenu-pill i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */
+    @media (max-width: 1024px) {
+        .mfg-submenu-bar {
+            padding: 8px 12px;
+        }
+
+        .mfg-submenu-group {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;       /* Firefox */
+            -ms-overflow-style: none;    /* IE / Edge */
+            gap: 6px;
+        }
+
+        .mfg-submenu-group::-webkit-scrollbar {
+            display: none;               /* Chrome, Safari, Opera */
+        }
+
+        .mfg-submenu-pill {
+            padding: 7px 12px;
+            font-size: 12.5px;
+        }
+    }
+</style>
+
+<div class="mfg-submenu-bar">
+    <div class="mfg-submenu-group">
+        <a href="{% url 'manufacturing:dashboard' %}" class="mfg-submenu-pill {% if active_tab == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-chart-pie"></i><span>Overview</span>
+        </a>
+        <a href="{% url 'manufacturing:bom_recipes' %}" class="mfg-submenu-pill {% if active_tab == 'bom_recipes' %}active{% endif %}">
+            <i class="fa-solid fa-sitemap"></i><span>Bill of Materials (BOM)</span>
+        </a>
+        <a href="{% url 'manufacturing:work_orders_production' %}" class="mfg-submenu-pill {% if active_tab == 'work_orders_production' %}active{% endif %}">
+            <i class="fa-solid fa-industry"></i><span>Work Orders &amp; Production</span>
+        </a>
+    </div>
+</div>

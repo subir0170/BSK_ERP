@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log | {{ erp_company.name|default:"ERP" }}{% endblock %}
+{% block page_title %}System Audit Log &amp; Activity Trail{% endblock %}
+
+{% block extra_css %}
+<style>
+    .audit-card-shell {
+        overflow-x: hidden;
+    }
+
+    .audit-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    .audit-table {
+        width: 100%;
+        min-width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    .audit-table th,
+    .audit-table td {
+        word-wrap: break-word;
+        overflow-wrap: anywhere;
+        white-space: normal;
+        vertical-align: top;
+    }
+
+    .audit-col-time { width: 15%; }
+    .audit-col-user { width: 12%; }
+    .audit-col-action { width: 14%; }
+    .audit-col-model { width: 15%; }
+    .audit-col-record { width: 16%; }
+    .audit-col-changes { width: 18%; }
+    .audit-col-ip { width: 10%; }
+
+    .audit-filter-form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 0;
+    }
+
+    .audit-date-input {
+        height: 38px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 12.5px;
+        color: var(--text);
+        background-color: #F8FAFC;
+    }
+
+    @media (max-width: 900px) {
+        .audit-table {
+            table-layout: auto;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">System Audit Log</h2>
+        <p class="page-header-sub">Track who performed which action, when it happened, and which records were created, updated, approved, or posted.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'core:audit_log' %}?export=audit_logs{% if action_filter %}&action={{ action_filter }}{% endif %}{% if model_filter %}&model={{ model_filter }}{% endif %}{% if start_date %}&start_date={{ start_date }}{% endif %}{% if end_date %}&end_date={{ end_date }}{% endif %}{% if search_q %}&q={{ search_q }}{% endif %}" class="btn btn-excel">
+            <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+        </a>
+    </div>
+</div>
+
+<div class="card audit-card-shell">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Activity History ({{ logs|length }} shown of {{ total_logs_count }})</h3>
+        <form method="get" action="{% url 'core:audit_log' %}" class="card-header-right audit-filter-form">
+            <select name="action" class="filter-select" onchange="this.form.submit()">
+                <option value="">Operational Actions (No Login/Logout)</option>
+                {% for act in actions_list %}
+                <option value="{{ act }}" {% if action_filter == act %}selected{% endif %}>{{ act }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="model" class="filter-select" onchange="this.form.submit()">
+                <option value="">All Modules / Models</option>
+                {% for mdl in models_list %}
+                <option value="{{ mdl }}" {% if model_filter == mdl %}selected{% endif %}>{{ mdl }}</option>
+                {% endfor %}
+            </select>
+
+            <input type="date" name="start_date" value="{{ start_date }}" class="audit-date-input" title="Start Date" onchange="this.form.submit()">
+            <input type="date" name="end_date" value="{{ end_date }}" class="audit-date-input" title="End Date" onchange="this.form.submit()">
+
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" name="q" id="auditSearchInput" value="{{ search_q }}" class="live-search-input" placeholder="Search user, record, ID..." oninput="liveFilterTable(this, 'auditLogTable')">
+            </div>
+
+            {% if action_filter or model_filter or search_q or start_date or end_date %}
+            <a href="{% url 'core:audit_log' %}" class="btn btn-secondary" style="height:38px;">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <div class="audit-table-wrap">
+        <table class="data-table audit-table" id="auditLogTable">
+            <thead>
+                <tr>
+                    <th class="audit-col-time">Date &amp; Time</th>
+                    <th class="audit-col-user">Performed By</th>
+                    <th class="audit-col-action">Action</th>
+                    <th class="audit-col-model">Module / Model</th>
+                    <th class="audit-col-record">Record</th>
+                    <th class="audit-col-changes">Changes / Details</th>
+                    <th class="audit-col-ip">IP Address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td>{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                    <td><strong>{{ log.user.username|default:"System" }}</strong></td>
+                    <td>
+                        {% if log.action == 'CREATE' or log.action == 'APPROVE_FMR' or log.action == 'AWARD_RFQ' %}
+                            <span class="badge badge-success">{{ log.action }}</span>
+                        {% elif log.action == 'ARCHIVE' or log.action == 'DELETE' or log.action == 'REJECT' %}
+                            <span class="badge badge-danger">{{ log.action }}</span>
+                        {% elif log.action == 'UPDATE' or log.action == 'ISSUE_FMR' or log.action == 'DISPATCH' %}
+                            <span class="badge badge-purple">{{ log.action }}</span>
+                        {% else %}
+                            <span class="badge badge-info">{{ log.action }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ log.model_name }}</strong>
+                        {% if log.object_id %}<div style="font-size:11px;color:var(--secondary-text);">#{{ log.object_id }}</div>{% endif %}
+                    </td>
+                    <td>{{ log.object_repr|default:"-" }}</td>
+                    <td style="font-size:12px;color:var(--text);">
+                        {{ log.changes_readable }}
+                    </td>
+                    <td style="font-size:12px;color:var(--secondary-text);">
+                        {{ log.ip_address|default:"-" }}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true">
+                    <td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">
+                        No audit log entries match the selected filter.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

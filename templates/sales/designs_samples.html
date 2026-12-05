@@ -1,0 +1,585 @@
+{% extends "base.html" %}
+
+{% block title %}Bag Designs & Samples | Sales | BSK Bag ERP{% endblock %}
+{% block page_title %}Bag Designs &amp; Sample Approvals{% endblock %}
+
+{% block app_menu %}
+    {% include "sales/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal-body { overflow-x: hidden !important; }
+    .erp-modal .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 640px) { .erp-modal .form-grid { grid-template-columns: minmax(0, 1fr); } }
+
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+
+    .drop-zone {
+        border: 2px dashed #CBD5E1;
+        border-radius: 10px;
+        padding: 14px;
+        text-align: center;
+        background-color: #F8FAFC;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background-color: #EFF6FF; }
+    .drop-zone-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .drop-zone-sub { font-size: 11.5px; color: var(--secondary-text); }
+
+    .version-chip-list { display: flex; flex-wrap: wrap; gap: 4px; }
+    .version-chip {
+        background-color: #EEF2FF;
+        color: #4338CA;
+        border: 1px solid #C7D2FE;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 12px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Bag Design Studio &amp; Sample Approvals</h2>
+        <p class="page-header-sub">Manage bag specifications, immutable version history (V01, V02...), drawings, and client sample sign-offs.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'designs' %}active{% endif %}"
+            data-tab-group="ds_tabs"
+            onclick="switchTab('ds_tabs', 'tab-designs', this)">
+        <i class="fa-solid fa-compass-drafting"></i> Bag Designs &amp; Versions ({{ designs.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'samples' %}active{% endif %}"
+            data-tab-group="ds_tabs"
+            onclick="switchTab('ds_tabs', 'tab-samples', this)">
+        <i class="fa-solid fa-vial-circle-check"></i> Sample Requests &amp; Approvals ({{ samples.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Bag Designs List -->
+<div id="tab-designs" class="ui-tab-pane {% if active_ui_tab == 'designs' %}active{% endif %}" data-tab-group="ds_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-compass-drafting"></i> Bag Designs Directory</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search design, ID, bag type..." oninput="liveFilterTable(this, 'designsTable')">
+                </div>
+                <button type="button" class="btn btn-dark" onclick="openModal('attachmentModal')">
+                    <i class="fa-solid fa-paperclip"></i> + Upload Drawing
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openModal('newDesignModal')">
+                    <i class="fa-solid fa-plus"></i> New Bag Design
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="designsTable">
+                <thead>
+                    <tr>
+                        <th>Design ID</th>
+                        <th>Design Name</th>
+                        <th>Bag Product Type</th>
+                        <th>Versions</th>
+                        <th>Latest Spec</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in designs %}
+                    {% with latest=d.versions.first %}
+                    <tr class="clickable-row" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><span class="badge badge-info">{{ d.reference_id }}</span></td>
+                        <td>
+                            <strong>{{ d.name }}</strong>
+                            {% if latest %}<div style="font-size:11px;color:var(--secondary-text);">Files: {{ latest.attachments.count }}</div>{% endif %}
+                        </td>
+                        <td>{{ d.product.name }}</td>
+                        <td>
+                            <div class="version-chip-list">
+                                {% for v in d.versions.all %}
+                                    <span class="version-chip">{{ v.version_code }}</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            {% if latest and latest.specification %}
+                                <div style="font-size:12px;"><strong>{{ latest.specification.fabric_type|default:"-" }}</strong></div>
+                                <div style="font-size:11px;color:var(--secondary-text);">{{ latest.specification.dimensions|default:"" }}</div>
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>
+                            {% if d.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewDesign({
+                                        ref: '{{ d.reference_id|escapejs }}',
+                                        name: '{{ d.name|escapejs }}',
+                                        product: '{{ d.product.name|escapejs }}',
+                                        latestVer: '{% if latest %}{{ latest.version_code|escapejs }}{% else %}-{% endif %}',
+                                        dim: '{% if latest and latest.specification %}{{ latest.specification.dimensions|escapejs }}{% endif %}',
+                                        fabric: '{% if latest and latest.specification %}{{ latest.specification.fabric_type|escapejs }}{% endif %}',
+                                        color: '{% if latest and latest.specification %}{{ latest.specification.color_specification|escapejs }}{% endif %}',
+                                        zipper: '{% if latest and latest.specification %}{{ latest.specification.zipper_specification|escapejs }}{% endif %}',
+                                        logo: '{% if latest and latest.specification %}{{ latest.specification.logo_branding|escapejs }}{% endif %}',
+                                        pockets: '{% if latest and latest.specification %}{{ latest.specification.pocket_details|escapejs }}{% endif %}',
+                                        stitching: '{% if latest and latest.specification %}{{ latest.specification.stitching_requirements|escapejs }}{% endif %}',
+                                        packaging: '{% if latest and latest.specification %}{{ latest.specification.packaging_instructions|escapejs }}{% endif %}',
+                                        notes: '{{ d.notes|escapejs }}'
+                                    })">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openNewVersionModal('{{ d.id }}', '{{ d.reference_id|escapejs }} - {{ d.name|escapejs }}')">
+                                    <i class="fa-solid fa-code-branch"></i> + Version
+                                </button>
+                                {% if d.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Bag Design?',
+                                        message: 'Are you sure you want to archive {{ d.reference_id|escapejs }} ({{ d.name|escapejs }})?',
+                                        actionUrl: '{% url "sales:designs_samples" %}',
+                                        formType: 'archive_design',
+                                        idField: 'design_id',
+                                        idValue: '{{ d.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Bag Design?',
+                                        message: 'Are you sure you want to unarchive {{ d.reference_id|escapejs }} ({{ d.name|escapejs }})?',
+                                        actionUrl: '{% url "sales:designs_samples" %}',
+                                        formType: 'unarchive_design',
+                                        idField: 'design_id',
+                                        idValue: '{{ d.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endwith %}
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No bag designs yet. Click "+ New Bag Design" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Sample Requests & Client Approvals -->
+<div id="tab-samples" class="ui-tab-pane {% if active_ui_tab == 'samples' %}active{% endif %}" data-tab-group="ds_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-vial-circle-check"></i> Sample Requests &amp; Client Approvals</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search sample ID, design..." oninput="liveFilterTable(this, 'samplesTable')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openModal('sampleModal')">
+                    <i class="fa-solid fa-plus"></i> New Sample Request
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="samplesTable">
+                <thead>
+                    <tr>
+                        <th>Sample ID</th>
+                        <th>Design Version</th>
+                        <th>Sample Date</th>
+                        <th>Qty / Cost</th>
+                        <th>Sales Order</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in samples %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ s.reference_id }}</span></td>
+                        <td>
+                            <strong>{{ s.design_version.version_code }}</strong>
+                            <div style="font-size:11.5px;color:var(--secondary-text);">{{ s.bag_design.name }}</div>
+                        </td>
+                        <td>{{ s.sample_date|date:"Y-m-d" }}</td>
+                        <td><strong>{{ s.sample_quantity }}</strong> pcs &bull; ৳{{ s.sample_cost|floatformat:2 }}</td>
+                        <td>{% if s.sales_order %}<span class="badge badge-purple">{{ s.sales_order.reference_id }}</span>{% else %}Standalone{% endif %}</td>
+                        <td>
+                            {% if s.status == 'APPROVED' %}<span class="badge badge-success">Approved</span>
+                            {% elif s.status == 'REJECTED' %}<span class="badge badge-danger">Rejected</span>
+                            {% else %}<span class="badge badge-warning">{{ s.get_status_display }}</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if s.status != 'APPROVED' %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openSampleDecisionModal('{{ s.id }}', '{{ s.reference_id|escapejs }}', 'APPROVED')">
+                                    <i class="fa-solid fa-check"></i> Approve
+                                </button>
+                                {% endif %}
+                                {% if s.status != 'REJECTED' %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openSampleDecisionModal('{{ s.id }}', '{{ s.reference_id|escapejs }}', 'REJECTED')">
+                                    <i class="fa-solid fa-xmark"></i> Reject
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No sample requests yet. Click "+ New Sample Request" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: New Bag Design + V01 Specification -->
+<div class="erp-modal-backdrop" id="newDesignModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-compass-drafting"></i> Create New Bag Design (V01)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newDesignModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:designs_samples' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_design">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Design ID</label>
+                        <input type="text" class="form-control" value="Auto-Generated (DSG-XXXXX-V01)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="design_name">Design Name *</label>
+                        <input type="text" id="design_name" name="design_name" class="form-control" placeholder="e.g. Alpine Pro Travel Backpack" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Base Bag Product Type *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'product' %}">
+                            <input type="hidden" name="product_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search bag product..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="dimensions">Dimensions (H x W x D)</label>
+                        <input type="text" id="dimensions" name="dimensions" class="form-control" placeholder="e.g. 46cm x 32cm x 18cm">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="fabric_type">Main Fabric &amp; Lining</label>
+                        <input type="text" id="fabric_type" name="fabric_type" class="form-control" placeholder="e.g. 1680D Ballistic Nylon + 210D PU">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="color_specification">Color / Pantone Code</label>
+                        <input type="text" id="color_specification" name="color_specification" class="form-control" placeholder="e.g. Matte Black / Navy">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="zipper_specification">Zipper &amp; Runner Spec</label>
+                        <input type="text" id="zipper_specification" name="zipper_specification" class="form-control" placeholder="e.g. YKK #8 Waterproof Nylon">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="logo_branding">Logo &amp; Branding</label>
+                        <input type="text" id="logo_branding" name="logo_branding" class="form-control" placeholder="e.g. Rubber Patch + Woven Label">
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="pocket_details">Pocket &amp; Compartment Details</label>
+                        <textarea id="pocket_details" name="pocket_details" class="form-control" placeholder="15.6 inch padded laptop sleeve, side mesh..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="stitching_requirements">Stitching &amp; Accessories</label>
+                        <textarea id="stitching_requirements" name="stitching_requirements" class="form-control" placeholder="Bartack stress points, Duraflex buckles..."></textarea>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="att_type">Initial Drawing / Image Type</label>
+                        <select id="att_type" name="att_type" class="form-control">
+                            {% for code, label in attachment_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="att_file">Upload Sketch / Photo (Optional)</label>
+                        <input type="file" id="att_file" name="att_file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf,.ai">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="design_notes">Design &amp; Packaging Notes</label>
+                    <textarea id="design_notes" name="design_notes" class="form-control" placeholder="Polybag, hangtag, carton packing instructions"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newDesignModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Bag Design (V01)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Create New Version (V02, V03...) -->
+<div class="erp-modal-backdrop" id="newVersionModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="verModalTitle"><i class="fa-solid fa-code-branch"></i> Create New Design Version</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newVersionModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:designs_samples' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_version">
+            <input type="hidden" name="ver_design_id" id="ver_design_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Target Bag Design</label>
+                    <input type="text" id="ver_design_display" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="change_note">What Changed in This Version? *</label>
+                    <input type="text" id="change_note" name="change_note" class="form-control" placeholder="e.g. Updated front pocket zipper and thicker shoulder padding" required>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="ver_dimensions">Dimensions (H x W x D)</label>
+                        <input type="text" id="ver_dimensions" name="ver_dimensions" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ver_fabric_type">Main Fabric</label>
+                        <input type="text" id="ver_fabric_type" name="ver_fabric_type" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ver_color_specification">Color Spec</label>
+                        <input type="text" id="ver_color_specification" name="ver_color_specification" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ver_zipper_specification">Zipper Spec</label>
+                        <input type="text" id="ver_zipper_specification" name="ver_zipper_specification" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ver_logo_branding">Logo / Branding</label>
+                        <input type="text" id="ver_logo_branding" name="ver_logo_branding" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ver_att_file">Updated Sketch / Drawing</label>
+                        <input type="file" id="ver_att_file" name="ver_att_file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf,.ai">
+                    </div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newVersionModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-code-branch"></i> Create Version</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Upload Attachment to Version -->
+<div class="erp-modal-backdrop" id="attachmentModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-paperclip"></i> Upload Design Drawing / Photo</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('attachmentModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:designs_samples' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_attachment">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Select Design Version *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'design_version' %}">
+                        <input type="hidden" name="att_version_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search version (e.g. DSG-00001-V01)..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="att_only_type">Attachment View / Type *</label>
+                    <select id="att_only_type" name="att_only_type" class="form-control">
+                        {% for code, label in attachment_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="att_only_file">Select File (JPG, PNG, WEBP, PDF, AI) *</label>
+                    <input type="file" id="att_only_file" name="att_only_file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf,.ai,.eps,.svg" required>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('attachmentModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload File</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 4: New Sample Request -->
+<div class="erp-modal-backdrop" id="sampleModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-vial-circle-check"></i> New Sample Request</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('sampleModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:designs_samples' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_sample">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Select Design Version *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'design_version' %}">
+                        <input type="hidden" name="smp_version_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search design version..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="smp_quantity">Sample Quantity (pcs) *</label>
+                        <input type="number" id="smp_quantity" name="smp_quantity" class="form-control" value="1" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="smp_cost">Sample Making Cost (৳)</label>
+                        <input type="number" step="0.01" id="smp_cost" name="smp_cost" class="form-control" value="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="smp_date">Sample Date *</label>
+                        <input type="date" id="smp_date" name="smp_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="smp_notes">Sample Instructions</label>
+                    <textarea id="smp_notes" name="smp_notes" class="form-control" placeholder="Buyer courier address or special sample notes"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('sampleModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Create Sample Request</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 5: Sample Approve / Reject Decision -->
+<div class="erp-modal-backdrop" id="sampleDecisionModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="sdTitle">Client Sample Decision</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('sampleDecisionModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:designs_samples' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="sample_decision">
+            <input type="hidden" name="smp_id" id="sd_smp_id" value="">
+            <input type="hidden" name="decision" id="sd_decision" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="approval_note">Client Feedback / Approval Note</label>
+                    <textarea id="approval_note" name="approval_note" class="form-control" placeholder="Enter buyer approval comments or rejection reason..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('sampleDecisionModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="sdSubmitBtn">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 6: View Design Specification Details -->
+<div class="erp-modal-backdrop" id="viewDesignModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="vdTitle"><i class="fa-solid fa-compass-drafting"></i> Design Specification</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewDesignModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-detail-grid" id="vdGrid"></div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Pockets, Stitching &amp; Notes</div>
+                <div class="view-detail-value" id="vdExtra" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewDesignModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openNewVersionModal(designId, designLabel) {
+        document.getElementById('ver_design_id').value = designId;
+        document.getElementById('ver_design_display').value = designLabel;
+        openModal('newVersionModal');
+    }
+
+    function openSampleDecisionModal(smpId, smpRef, decision) {
+        document.getElementById('sd_smp_id').value = smpId;
+        document.getElementById('sd_decision').value = decision;
+        const btn = document.getElementById('sdSubmitBtn');
+        if (decision === 'APPROVED') {
+            document.getElementById('sdTitle').textContent = 'Approve Sample (' + smpRef + ')';
+            btn.className = 'btn btn-success';
+            btn.textContent = 'Approve Sample';
+        } else {
+            document.getElementById('sdTitle').textContent = 'Reject Sample (' + smpRef + ')';
+            btn.className = 'btn btn-danger';
+            btn.textContent = 'Reject Sample';
+        }
+        openModal('sampleDecisionModal');
+    }
+
+    function viewDesign(d) {
+        document.getElementById('vdTitle').innerHTML = '<i class="fa-solid fa-compass-drafting"></i> ' + d.ref + ' (' + d.latestVer + ')';
+        document.getElementById('vdGrid').innerHTML = `
+            <div class="view-detail-item"><div class="view-detail-label">Design Name</div><div class="view-detail-value">${d.name}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Bag Product Type</div><div class="view-detail-value">${d.product}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Dimensions</div><div class="view-detail-value">${d.dim || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Main Fabric</div><div class="view-detail-value">${d.fabric || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Color Spec</div><div class="view-detail-value">${d.color || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Zipper Spec</div><div class="view-detail-value">${d.zipper || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Logo / Branding</div><div class="view-detail-value">${d.logo || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Active Version</div><div class="view-detail-value">${d.latestVer}</div></div>
+        `;
+        document.getElementById('vdExtra').textContent = [d.pockets, d.stitching, d.notes].filter(Boolean).join(' | ') || 'No extra specification notes.';
+        openModal('viewDesignModal');
+    }
+</script>
+{% endblock %}

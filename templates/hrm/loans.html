@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+
+{% block title %}Loans &amp; Salary Advance | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Employee Loans &amp; Salary Advance{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .form-grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .form-grid-4 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Loans &amp; Salary Advance</h2>
+        <p class="page-header-sub">Track employee loans, salary advances &amp; automated monthly payroll deductions.</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-hand-holding-dollar"></i> {% if edit_obj %}Edit Loan/Advance #{{ edit_obj.pk }}{% else %}New Loan / Salary Advance Request{% endif %}</h3>
+        {% if edit_obj %}<a href="{% url 'hrm:loans' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">Cancel Edit</a>{% endif %}
+    </div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% if edit_obj %}{% url 'hrm:loan_edit' edit_obj.pk %}{% else %}{% url 'hrm:loan_add' %}{% endif %}">
+            {% csrf_token %}
+            <div class="form-grid-4">
+                <div class="form-group">
+                    <label class="form-label">Employee *</label>
+                    <select name="employee" class="form-control" required>
+                        <option value="">-- Select Employee --</option>
+                        {% for e in employees %}<option value="{{ e.pk }}" {% if edit_obj and edit_obj.employee_id == e.pk %}selected{% endif %}>{{ e.employee_id }} - {{ e.full_name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Type *</label>
+                    <select name="record_type" class="form-control">
+                        <option value="ADVANCE" {% if edit_obj and edit_obj.record_type == 'ADVANCE' %}selected{% endif %}>Salary Advance</option>
+                        <option value="LOAN" {% if edit_obj and edit_obj.record_type == 'LOAN' %}selected{% endif %}>Employee Loan</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Total Amount (৳) *</label>
+                    <input type="number" step="0.01" name="total_amount" value="{% if edit_obj %}{{ edit_obj.total_amount }}{% endif %}" class="form-control" required placeholder="e.g. 10000">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Monthly Installment (৳) *</label>
+                    <input type="number" step="0.01" name="monthly_installment" value="{% if edit_obj %}{{ edit_obj.monthly_installment }}{% endif %}" class="form-control" required placeholder="e.g. 2500">
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1; margin-bottom:0;">
+                    <label class="form-label">Remarks</label>
+                    <input type="text" name="remarks" value="{% if edit_obj %}{{ edit_obj.remarks }}{% endif %}" class="form-control" placeholder="Purpose...">
+                </div>
+            </div>
+            <div style="text-align:right; margin-top:14px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> {% if edit_obj %}Update Record{% else %}Submit Request{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-list"></i> {% if show_archived %}Archived / Closed Loans{% else %}Active Loans &amp; Advances{% endif %}</h3>
+        <div class="card-header-right">
+            <a href="{% url 'hrm:excel_export' 'loans' %}" class="btn btn-excel"><i class="fa-solid fa-file-excel"></i> Export (.xlsx)</a>
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-secondary" onclick="openModal('loanImportModal')"><i class="fa-solid fa-file-import"></i> Import Excel</button>
+            {% endif %}
+            {% if show_archived %}
+                <a href="{% url 'hrm:loans' %}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active</a>
+            {% else %}
+                <a href="{% url 'hrm:loans' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Employee</th><th>Type</th><th>Total Amount</th><th>Monthly Deduction</th><th>Remaining</th><th>Status</th><th class="col-actions">Actions</th></tr></thead>
+            <tbody>
+                {% for ln in loan_records %}
+                <tr>
+                    <td><span class="badge badge-info">{{ ln.employee.employee_id }}</span> <strong>{{ ln.employee.full_name }}</strong></td>
+                    <td><span class="badge badge-warning">{{ ln.get_record_type_display }}</span></td>
+                    <td><strong>৳{{ ln.total_amount|floatformat:2 }}</strong></td>
+                    <td>৳{{ ln.monthly_installment|floatformat:2 }}</td>
+                    <td><strong style="color:#DC2626;">৳{{ ln.remaining_balance|floatformat:2 }}</strong></td>
+                    <td><span class="badge {% if ln.status == 'APPROVED' %}badge-success{% elif ln.status == 'REJECTED' %}badge-danger{% elif ln.status == 'CLOSED' %}badge-info{% else %}badge-warning{% endif %}">{{ ln.get_status_display }}</span></td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view" onclick="openQuickView('Loan / Advance Details', 'Employee: {{ ln.employee.full_name|escapejs }}<br>Type: {{ ln.get_record_type_display }}<br>Total: ৳{{ ln.total_amount }}<br>Monthly: ৳{{ ln.monthly_installment }}<br>Remaining: ৳{{ ln.remaining_balance }}<br>Remarks: {{ ln.remarks|default:'-'|escapejs }}')"><i class="fa-solid fa-eye"></i> View</button>
+                            {% if can_manage_hr %}
+                            <a href="{% url 'hrm:loans' %}?edit={{ ln.pk }}" class="btn-icon btn-icon-edit"><i class="fa-solid fa-pen"></i> Edit</a>
+                            <form method="post" action="{% url 'hrm:loan_archive' ln.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if show_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if show_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i> {% if show_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:24px;">No loan or salary advance records found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="loanImportModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title"><i class="fa-solid fa-file-excel" style="color:#059669;"></i> Import Loans (Excel)</h3><button type="button" class="erp-modal-close" onclick="closeModal('loanImportModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:excel_import' 'loans' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;">Step 1: <a href="{% url 'hrm:excel_template' 'loans' %}" style="color:var(--primary);font-weight:700;">Download Loans Template (.xlsx)</a></p>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Select Excel File (.xlsx) *</label><input type="file" name="excel_file" accept=".xlsx" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('loanImportModal')">Cancel</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="quickViewModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="qvTitle">Details</h3><button type="button" class="erp-modal-close" onclick="closeModal('quickViewModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="erp-modal-body" id="qvBody" style="font-size:13.5px;line-height:1.7;"></div>
+        <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('quickViewModal')">Close</button></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openQuickView(title, html) {
+    document.getElementById('qvTitle').textContent = title;
+    document.getElementById('qvBody').innerHTML = html;
+    openModal('quickViewModal');
+}
+</script>
+{% endblock %}

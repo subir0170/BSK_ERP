@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+
+{% block title %}Stock Movements & Transfers | Inventory | BSK Bag ERP{% endblock %}
+{% block page_title %}Stock Ledger &amp; Transfers{% endblock %}
+
+{% block app_menu %}
+    {% include "inventory/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Stock Ledger &amp; Location Transfers</h2>
+        <p class="page-header-sub">Audit-safe stock movements, opening balances, adjustments, and Excel (.xlsx) ledger exports.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'movements' %}active{% endif %}"
+            data-tab-group="mv_tabs"
+            onclick="switchTab('mv_tabs', 'tab-movements', this)">
+        <i class="fa-solid fa-book"></i> Stock Ledger ({{ movements.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'transfers' %}active{% endif %}"
+            data-tab-group="mv_tabs"
+            onclick="switchTab('mv_tabs', 'tab-transfers', this)">
+        <i class="fa-solid fa-right-left"></i> Location Transfers ({{ transfers.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Stock Ledger List -->
+<div id="tab-movements" class="ui-tab-pane {% if active_ui_tab == 'movements' %}active{% endif %}" data-tab-group="mv_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Stock Movement Ledger (Recent 50)</h3>
+            <div class="card-header-right">
+                <select id="mvTypeFilter" class="filter-select" onchange="filterTableMulti('movementsTable', 'mvSearchInput', 'mvTypeFilter')">
+                    <option value="">All Movements</option>
+                    <option value="in">Stock In</option>
+                    <option value="out">Stock Out</option>
+                    <option value="adjustment">Adjustment</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="mvSearchInput" class="live-search-input" placeholder="Search item, location, ref..." oninput="filterTableMulti('movementsTable', 'mvSearchInput', 'mvTypeFilter')">
+                </div>
+                <a href="?export=movements" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export Ledger (.xlsx)
+                </a>
+                <button type="button" class="btn btn-primary" onclick="openModal('stockEntryModal')">
+                    <i class="fa-solid fa-plus"></i> Post Stock Entry
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="movementsTable">
+                <thead>
+                    <tr>
+                        <th>Date &amp; Time</th>
+                        <th>Movement</th>
+                        <th>Item</th>
+                        <th>Location</th>
+                        <th>Qty</th>
+                        <th>Balance After</th>
+                        <th>Reference</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in movements %}
+                    <tr class="clickable-row" data-filter="{{ m.movement_type|lower }}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>
+                            {% if m.movement_type == 'IN' or m.movement_type == 'TRANSFER_IN' %}
+                            <span class="badge badge-success">{{ m.movement_type }}</span>
+                            {% elif m.movement_type == 'ADJUSTMENT' %}
+                            <span class="badge badge-info">{{ m.movement_type }}</span>
+                            {% else %}
+                            <span class="badge badge-danger">{{ m.movement_type }}</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{% if m.item_type == 'PRODUCT' %}{{ m.product }}{% else %}{{ m.raw_material }}{% endif %}</strong></td>
+                        <td>{{ m.warehouse.reference_id }} / {{ m.internal_location.code }}</td>
+                        <td><strong>{{ m.quantity|floatformat:3 }}</strong></td>
+                        <td>{{ m.balance_after|floatformat:3 }}</td>
+                        <td>{{ m.reference_type }}: {{ m.reference_id }}</td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewMovement('{{ m.created_at|date:"Y-m-d H:i" }}', '{{ m.movement_type }}', '{% if m.item_type == "PRODUCT" %}{{ m.product|escapejs }}{% else %}{{ m.raw_material|escapejs }}{% endif %}', '{{ m.warehouse.reference_id }} / {{ m.internal_location.code }}', '{{ m.quantity|floatformat:3 }}', '{{ m.balance_after|floatformat:3 }}', '{{ m.reference_type }}: {{ m.reference_id|escapejs }}', '{{ m.created_by.username|default:"System"|escapejs }}', '{{ m.notes|escapejs }}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true">
+                        <td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;">
+                            No stock movements recorded yet. Click "+ Post Stock Entry" to add opening stock.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Location Transfers List -->
+<div id="tab-transfers" class="ui-tab-pane {% if active_ui_tab == 'transfers' %}active{% endif %}" data-tab-group="mv_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-truck-ramp-box"></i> Stock Transfers Between Locations</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search transfer ID, item..." oninput="liveFilterTable(this, 'transfersTable')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openModal('stockTransferModal')">
+                    <i class="fa-solid fa-plus"></i> New Transfer
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="transfersTable">
+                <thead>
+                    <tr>
+                        <th>Transfer ID</th>
+                        <th>Date &amp; Time</th>
+                        <th>Item</th>
+                        <th>From Location</th>
+                        <th>To Location</th>
+                        <th>Quantity</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in transfers %}
+                    <tr class="clickable-row" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><span class="badge badge-info">{{ t.reference_id }}</span></td>
+                        <td>{{ t.created_at|date:"Y-m-d H:i" }}</td>
+                        <td><strong>{% if t.item_type == 'PRODUCT' %}{{ t.product }}{% else %}{{ t.raw_material }}{% endif %}</strong></td>
+                        <td>{{ t.from_location.code }} - {{ t.from_location.name }}</td>
+                        <td>{{ t.to_location.code }} - {{ t.to_location.name }}</td>
+                        <td><strong>{{ t.quantity|floatformat:3 }}</strong></td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewMovement('{{ t.created_at|date:"Y-m-d H:i" }}', 'TRANSFER', '{% if t.item_type == "PRODUCT" %}{{ t.product|escapejs }}{% else %}{{ t.raw_material|escapejs }}{% endif %}', '{{ t.from_location.code }} -> {{ t.to_location.code }}', '{{ t.quantity|floatformat:3 }}', 'Completed', '{{ t.reference_id }}', '{{ t.created_by.username|default:"System"|escapejs }}', '{{ t.notes|escapejs }}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true">
+                        <td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">
+                            No stock transfers recorded yet. Click "+ New Transfer" to move stock between locations.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Post Stock Entry -->
+<div class="erp-modal-backdrop" id="stockEntryModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-dolly"></i> Post Opening Stock / Adjustment</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('stockEntryModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:stock_movements_transfers' %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="stock_entry">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="item_type">Item Type *</label>
+                        <select id="item_type" name="item_type" class="form-control" onchange="toggleItemSelector('entry')">
+                            <option value="RAW_MATERIAL">Raw Material</option>
+                            <option value="PRODUCT">Finished Product</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="movement_type">Movement Type *</label>
+                        <select id="movement_type" name="movement_type" class="form-control">
+                            <option value="IN">Stock In (Opening / Receipt)</option>
+                            <option value="OUT">Stock Out</option>
+                            <option value="ADJUSTMENT">Exact Balance Adjustment</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group" id="entry_raw_wrap">
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="raw_material_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search raw material..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+
+                <div class="form-group" id="entry_prod_wrap" style="display:none;">
+                    <label class="form-label">Finished Product *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'product' %}">
+                        <input type="hidden" name="product_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search product..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Internal Location *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                        <input type="hidden" name="location_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search warehouse / rack..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="quantity">Quantity *</label>
+                        <input type="number" step="0.001" id="quantity" name="quantity" class="form-control" placeholder="e.g. 250.500" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="reference_id">Reference No.</label>
+                        <input type="text" id="reference_id" name="reference_id" class="form-control" placeholder="e.g. OP-2026-01">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="notes">Notes / Reason</label>
+                    <textarea id="notes" name="notes" class="form-control" placeholder="Reason for stock entry or adjustment"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('stockEntryModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Post Movement</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Execute Stock Transfer -->
+<div class="erp-modal-backdrop" id="stockTransferModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-right-left"></i> Transfer Stock Between Locations</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('stockTransferModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:stock_movements_transfers' %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="stock_transfer">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label" for="trf_item_type">Item Type *</label>
+                    <select id="trf_item_type" name="trf_item_type" class="form-control" onchange="toggleItemSelector('trf')">
+                        <option value="RAW_MATERIAL">Raw Material</option>
+                        <option value="PRODUCT">Finished Product</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="trf_raw_wrap">
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="trf_raw_material_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search raw material..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+
+                <div class="form-group" id="trf_prod_wrap" style="display:none;">
+                    <label class="form-label">Finished Product *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'product' %}">
+                        <input type="hidden" name="trf_product_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search product..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">From Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="from_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Source location..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">To Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="to_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Destination location..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="trf_quantity">Transfer Quantity *</label>
+                    <input type="number" step="0.001" id="trf_quantity" name="trf_quantity" class="form-control" placeholder="e.g. 50.000" required>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="trf_notes">Transfer Notes</label>
+                    <textarea id="trf_notes" name="trf_notes" class="form-control" placeholder="Optional transfer remarks"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('stockTransferModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-right-left"></i> Execute Transfer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: View Movement / Transfer Details -->
+<div class="erp-modal-backdrop" id="viewMovementModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-circle-info"></i> Transaction Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewMovementModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-detail-grid">
+                <div class="view-detail-item"><div class="view-detail-label">Date &amp; Time</div><div class="view-detail-value" id="vm_date"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Movement Type</div><div class="view-detail-value" id="vm_type"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Item</div><div class="view-detail-value" id="vm_item"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Location</div><div class="view-detail-value" id="vm_loc"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Quantity</div><div class="view-detail-value" id="vm_qty"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Balance After</div><div class="view-detail-value" id="vm_bal"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Reference</div><div class="view-detail-value" id="vm_ref"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Recorded By</div><div class="view-detail-value" id="vm_user"></div></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Notes</div>
+                <div class="view-detail-value" id="vm_notes" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewMovementModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleItemSelector(prefix) {
+        const typeEl = document.getElementById(prefix === 'entry' ? 'item_type' : 'trf_item_type');
+        const rawWrap = document.getElementById(prefix + '_raw_wrap');
+        const prodWrap = document.getElementById(prefix + '_prod_wrap');
+        if (typeEl.value === 'PRODUCT') {
+            rawWrap.style.display = 'none';
+            prodWrap.style.display = 'block';
+        } else {
+            rawWrap.style.display = 'block';
+            prodWrap.style.display = 'none';
+        }
+    }
+
+    function viewMovement(date, type, item, loc, qty, bal, ref, user, notes) {
+        document.getElementById('vm_date').textContent = date;
+        document.getElementById('vm_type').textContent = type;
+        document.getElementById('vm_item').textContent = item;
+        document.getElementById('vm_loc').textContent = loc;
+        document.getElementById('vm_qty').textContent = qty;
+        document.getElementById('vm_bal').textContent = bal;
+        document.getElementById('vm_ref').textContent = ref;
+        document.getElementById('vm_user').textContent = user;
+        document.getElementById('vm_notes').textContent = notes || 'No notes provided.';
+        openModal('viewMovementModal');
+    }
+</script>
+{% endblock %}

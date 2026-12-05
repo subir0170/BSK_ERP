@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Salary Payslip - {{ erp_company.name|default:cfg.company_name }}</title>
+<style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; background: #F4F4F4; margin: 0; padding: 20px; color: #111111; }
+    .filter-bar { max-width: 820px; margin: 0 auto 18px auto; background: #FFFFFF; border: 1px solid #CCCCCC; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 145px; }
+    .filter-group label { font-size: 11px; font-weight: 700; color: #222222; text-transform: uppercase; }
+    .filter-group select, .filter-group input { padding: 6px 8px; border: 1px solid #999999; font-size: 12.5px; background: #FFFFFF; color: #111111; }
+    .btn { padding: 7px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; border: 1px solid #111111; }
+    .btn-primary { background: #111111; color: #FFFFFF; }
+    .btn-print { background: #FFFFFF; color: #111111; }
+    .payslip-sheet { max-width: 820px; margin: 0 auto 24px auto; background: #FFFFFF; border: 1px solid #111111; padding: 28px 32px; }
+    .slip-header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111111; padding-bottom: 12px; margin-bottom: 18px; }
+    .slip-header h1 { margin: 0 0 4px 0; font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #000000; }
+    .slip-header p { margin: 0; font-size: 12px; color: #333333; }
+    .slip-title-box { text-align: right; }
+    .slip-title { font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; display: block; }
+    .slip-month { font-size: 12.5px; color: #222222; margin-top: 3px; display: block; }
+    .emp-info-table { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 12.5px; }
+    .emp-info-table td { padding: 6px 10px; border: 1px solid #CCCCCC; }
+    .emp-info-table td.lbl { width: 18%; font-weight: 700; background: #F5F5F5; color: #111111; }
+    .emp-info-table td.val { width: 32%; color: #000000; }
+    .ledger-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; margin-bottom: 18px; align-items: start; }
+    table.slip-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.slip-table th { background: #F2F2F2; color: #000000; font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.4px; padding: 8px 10px; border: 1px solid #111111; text-align: left; }
+    table.slip-table td { padding: 7px 10px; border: 1px solid #CCCCCC; color: #111111; }
+    table.slip-table tr.sub-row td { padding-left: 20px; font-size: 12px; color: #222222; }
+    table.slip-table tr.total-row td { background: #F5F5F5; font-weight: 800; color: #000000; border: 1px solid #111111; padding: 9px 10px; }
+    .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+    .net-summary { border: 2px solid #000000; background: #F9F9F9; padding: 12px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 36px; }
+    .net-summary .title { font-size: 13.5px; font-weight: 800; letter-spacing: 0.5px; color: #000000; }
+    .net-summary .sub { font-size: 11.5px; color: #444444; display: block; margin-top: 2px; }
+    .net-summary .amount { font-size: 18px; font-weight: 800; color: #000000; }
+    .sig-row { display: flex; justify-content: space-between; margin-top: 40px; font-size: 12px; color: #111111; }
+    .sig-box { width: 185px; text-align: center; border-top: 1px solid #111111; padding-top: 6px; font-weight: 700; }
+    @media print {
+        body { background: #FFFFFF; padding: 0; }
+        .no-print { display: none !important; }
+        .payslip-sheet { border: 1px solid #000000; margin: 0 auto; page-break-after: always; }
+        .payslip-sheet:last-child { page-break-after: auto; }
+        .emp-info-table td.lbl, table.slip-table th, table.slip-table tr.total-row td, .net-summary { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+</head>
+<body>
+
+{% if is_hr_staff %}
+<form method="get" action="{% url 'hrm:payslip_batch' %}" class="filter-bar no-print">
+    <div class="filter-group">
+        <label>Payroll Month</label>
+        <input type="text" name="month" value="{{ selected_month }}" placeholder="YYYY-MM">
+    </div>
+    <div class="filter-group">
+        <label>Payslip Wise</label>
+        <select name="mode" id="payslipMode" onchange="togglePayslipFilters()">
+            <option value="ALL" {% if selected_mode == 'ALL' %}selected{% endif %}>All Wise</option>
+            <option value="SINGLE" {% if selected_mode == 'SINGLE' %}selected{% endif %}>Single Employee</option>
+            <option value="DEPARTMENT" {% if selected_mode == 'DEPARTMENT' %}selected{% endif %}>Department Wise</option>
+            <option value="SECTION" {% if selected_mode == 'SECTION' %}selected{% endif %}>Section / Shift Wise</option>
+            <option value="GRADE" {% if selected_mode == 'GRADE' %}selected{% endif %}>Grade Wise</option>
+        </select>
+    </div>
+    <div class="filter-group" id="boxSingle" style="display:none;">
+        <label>Employee</label>
+        <select name="employee"><option value="">-- Select Employee --</option>{% for e in employees %}<option value="{{ e.pk }}" {% if selected_employee == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.employee_id }} - {{ e.full_name }}</option>{% endfor %}</select>
+    </div>
+    <div class="filter-group" id="boxDept" style="display:none;">
+        <label>Department</label>
+        <select name="department"><option value="">-- Select Department --</option>{% for d in departments %}<option value="{{ d.pk }}" {% if selected_department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="filter-group" id="boxSection" style="display:none;">
+        <label>Section / Shift</label>
+        <select name="section"><option value="">-- Select Section --</option>{% for s in sections %}<option value="{{ s.pk }}" {% if selected_section == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+    </div>
+    <div class="filter-group" id="boxGrade" style="display:none;">
+        <label>Grade</label>
+        <select name="grade"><option value="">-- Select Grade --</option>{% for g in grades %}<option value="{{ g.pk }}" {% if selected_grade == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}</select>
+    </div>
+    <button type="submit" class="btn btn-primary">Load</button>
+    <button type="button" class="btn btn-print" onclick="window.print()">Print / PDF</button>
+</form>
+{% endif %}
+
+{% for it in items %}
+<div class="payslip-sheet">
+    <div class="slip-header">
+        <div>
+            <h1>{{ erp_company.name|default:cfg.company_name }}</h1>
+            <p>{{ erp_company.address|default:cfg.company_address }}</p>
+        </div>
+        <div class="slip-title-box">
+            <span class="slip-title">SALARY PAYSLIP</span>
+            <span class="slip-month">Pay Period: <strong>{{ it.payroll_month }}</strong></span>
+        </div>
+    </div>
+
+    <table class="emp-info-table">
+        <tr><td class="lbl">Employee ID</td><td class="val"><strong>{{ it.employee.employee_id }}</strong></td><td class="lbl">Department</td><td class="val">{{ it.employee.department.name }}</td></tr>
+        <tr><td class="lbl">Employee Name</td><td class="val"><strong>{{ it.employee.full_name }}</strong></td><td class="lbl">Designation</td><td class="val">{{ it.employee.designation.name }}</td></tr>
+        <tr><td class="lbl">Shift / Section</td><td class="val">{{ it.employee.shift.name|default:"-" }}</td><td class="lbl">Grade</td><td class="val">{{ it.employee.grade.name|default:"-" }}</td></tr>
+        <tr><td class="lbl">Attendance</td><td class="val">{{ it.present_days }} / {{ it.working_days }} Days (Paid Leave: {{ it.paid_leave_days }}d)</td><td class="lbl">Payment Mode</td><td class="val">{{ it.payment_method }}{% if it.employee.bank_account_no %} ({{ it.employee.bank_account_no }}){% endif %}</td></tr>
+    </table>
+
+    <div class="ledger-grid">
+        <table class="slip-table">
+            <thead><tr><th>Earnings</th><th class="num">Amount (BDT)</th></tr></thead>
+            <tbody>
+                <tr><td><strong>Basic Salary</strong></td><td class="num"><strong>{{ it.basic_salary|floatformat:2 }}</strong></td></tr>
+                {% for al in it.allowance_rows %}<tr class="sub-row"><td>{{ al.name }}</td><td class="num">{{ al.amount|floatformat:2 }}</td></tr>{% endfor %}
+                <tr><td>Overtime ({{ it.display_ot_hours|floatformat:2 }} hrs)</td><td class="num">{{ it.ot_amount|floatformat:2 }}</td></tr>
+                <tr><td>Attendance / Monthly Incentive</td><td class="num">{{ it.incentive_amount|floatformat:2 }}</td></tr>
+                {% if it.bonus_amount > 0 %}<tr><td>Bonus</td><td class="num">{{ it.bonus_amount|floatformat:2 }}</td></tr>{% endif %}
+                <tr class="total-row"><td>Gross Earnings</td><td class="num">{{ it.gross_salary|floatformat:2 }}</td></tr>
+            </tbody>
+        </table>
+
+        <table class="slip-table">
+            <thead><tr><th>Deductions</th><th class="num">Amount (BDT)</th></tr></thead>
+            <tbody>
+                <tr><td>Loan Installment</td><td class="num">{{ it.loan_deduction|floatformat:2 }}</td></tr>
+                <tr><td>Salary Advance</td><td class="num">{{ it.advance_deduction|floatformat:2 }}</td></tr>
+                <tr><td>Unpaid Leave ({{ it.unpaid_leave_days }}d)</td><td class="num">{{ it.unpaid_leave_deduction|floatformat:2 }}</td></tr>
+                <tr><td>Other Deduction</td><td class="num">{{ it.other_deduction|floatformat:2 }}</td></tr>
+                <tr class="total-row"><td>Total Deductions</td><td class="num">{{ it.total_deductions_calc|floatformat:2 }}</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="net-summary">
+        <div><span class="title">NET PAYABLE SALARY</span><span class="sub">Status: {% if it.is_locked %}Confirmed &amp; Locked{% else %}Draft / Provisional{% endif %}</span></div>
+        <span class="amount">BDT {{ it.net_salary|floatformat:2 }}</span>
+    </div>
+
+    <div class="sig-row">
+        <div class="sig-box">Prepared By (HR)</div>
+        <div class="sig-box">Authorized Signatory</div>
+        <div class="sig-box">Employee Signature</div>
+    </div>
+</div>
+{% empty %}
+<div class="payslip-sheet" style="text-align:center;"><p>No payslip records found for the selected filter.</p></div>
+{% endfor %}
+
+<script>
+function togglePayslipFilters() {
+    const mode = document.getElementById('payslipMode')?.value || 'ALL';
+    if (document.getElementById('boxSingle')) document.getElementById('boxSingle').style.display = mode === 'SINGLE' ? 'flex' : 'none';
+    if (document.getElementById('boxDept')) document.getElementById('boxDept').style.display = mode === 'DEPARTMENT' ? 'flex' : 'none';
+    if (document.getElementById('boxSection')) document.getElementById('boxSection').style.display = mode === 'SECTION' ? 'flex' : 'none';
+    if (document.getElementById('boxGrade')) document.getElementById('boxGrade').style.display = mode === 'GRADE' ? 'flex' : 'none';
+}
+togglePayslipFilters();
+</script>
+</body>
+</html>

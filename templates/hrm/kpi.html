@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}KPI Evaluation | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Employee Performance &amp; KPI Evaluation{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .form-grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .form-grid-4 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">KPI Evaluation</h2>
+        <p class="page-header-sub">Evaluate employee performance targets, weighted scores &amp; grades.</p>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fa-solid fa-chart-line"></i>
+            {% if edit_obj %}Edit KPI Evaluation #{{ edit_obj.pk }}{% else %}Evaluate Employee KPI{% endif %}
+        </h3>
+        {% if edit_obj %}
+        <a href="{% url 'hrm:kpi' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">Cancel Edit</a>
+        {% endif %}
+    </div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% if edit_obj %}{% url 'hrm:kpi_edit' edit_obj.pk %}{% else %}{% url 'hrm:kpi_evaluate' %}{% endif %}">
+            {% csrf_token %}
+            <div class="form-grid-4">
+                <div class="form-group">
+                    <label class="form-label">Employee *</label>
+                    <select name="employee" class="form-control" required>
+                        <option value="">-- Select Employee --</option>
+                        {% for e in employees %}<option value="{{ e.pk }}" {% if edit_obj and edit_obj.employee_id == e.pk %}selected{% endif %}>{{ e.employee_id }} - {{ e.full_name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">KPI Metric *</label>
+                    <select name="kpi" class="form-control" required>
+                        <option value="">-- Select KPI --</option>
+                        {% for k in kpi_configs %}<option value="{{ k.pk }}" {% if edit_obj and edit_obj.kpi_id == k.pk %}selected{% endif %}>{{ k.code }} - {{ k.name }} (Wt: {{ k.weight_pct }}%)</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Period (YYYY-MM) *</label>
+                    <input type="text" name="period_label" value="{% if edit_obj %}{{ edit_obj.period_label }}{% else %}{{ current_month }}{% endif %}" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Actual Achievement *</label>
+                    <input type="number" step="0.01" name="actual_value" value="{% if edit_obj %}{{ edit_obj.actual_value }}{% endif %}" class="form-control" required placeholder="e.g. 95">
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1; margin-bottom:0;">
+                    <label class="form-label">Remarks</label>
+                    <input type="text" name="remarks" value="{% if edit_obj %}{{ edit_obj.remarks }}{% endif %}" class="form-control" placeholder="Evaluator feedback...">
+                </div>
+            </div>
+            <div style="text-align:right; margin-top:14px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> {% if edit_obj %}Update KPI{% else %}Submit KPI Score{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-list"></i> {% if show_archived %}Archived KPI Evaluations{% else %}KPI Evaluation List{% endif %}</h3>
+        <div class="card-header-right">
+            <a href="{% url 'hrm:excel_export' 'kpi' %}" class="btn btn-excel"><i class="fa-solid fa-file-excel"></i> Export (.xlsx)</a>
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-secondary" onclick="openModal('kpiImportModal')"><i class="fa-solid fa-file-import"></i> Import Excel</button>
+            {% endif %}
+            {% if show_archived %}
+                <a href="{% url 'hrm:kpi' %}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active</a>
+            {% else %}
+                <a href="{% url 'hrm:kpi' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr><th>Employee</th><th>KPI Metric</th><th>Period</th><th>Target / Actual</th><th>Weighted Score</th><th>Status</th><th class="col-actions">Actions</th></tr>
+            </thead>
+            <tbody>
+                {% for k in kpi_evaluations %}
+                <tr>
+                    <td><span class="badge badge-info">{{ k.employee.employee_id }}</span> <strong>{{ k.employee.full_name }}</strong></td>
+                    <td>{{ k.kpi.name }} ({{ k.weight_pct }}%)</td>
+                    <td>{{ k.period_label }}</td>
+                    <td>{{ k.target_value }} / <strong>{{ k.actual_value }}</strong> ({{ k.achievement_pct }}%)</td>
+                    <td><strong>{{ k.weighted_score }}</strong> <span class="badge badge-purple">{{ k.performance_grade }}</span></td>
+                    <td><span class="badge {% if k.status == 'APPROVED' %}badge-success{% elif k.status == 'REJECTED' %}badge-danger{% else %}badge-warning{% endif %}">{{ k.get_status_display }}</span></td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view" onclick="openQuickView('KPI Evaluation', 'Employee: {{ k.employee.full_name|escapejs }}<br>KPI: {{ k.kpi.name|escapejs }}<br>Period: {{ k.period_label }}<br>Target: {{ k.target_value }} | Actual: {{ k.actual_value }}<br>Weighted Score: {{ k.weighted_score }} ({{ k.performance_grade }})<br>Remarks: {{ k.remarks|default:'-'|escapejs }}')"><i class="fa-solid fa-eye"></i> View</button>
+                            {% if can_manage_hr %}
+                            <a href="{% url 'hrm:kpi' %}?edit={{ k.pk }}" class="btn-icon btn-icon-edit"><i class="fa-solid fa-pen"></i> Edit</a>
+                            <form method="post" action="{% url 'hrm:kpi_archive' k.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if show_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if show_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i> {% if show_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:24px;">No KPI evaluations found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Import Modal -->
+<div class="erp-modal-backdrop" id="kpiImportModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-excel" style="color:#059669;"></i> Import KPI Scores (Excel)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('kpiImportModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'hrm:excel_import' 'kpi' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;">Step 1: <a href="{% url 'hrm:excel_template' 'kpi' %}" style="color:var(--primary);font-weight:700;">Download KPI Template (.xlsx)</a></p>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Select Excel File (.xlsx) *</label><input type="file" name="excel_file" accept=".xlsx" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('kpiImportModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="quickViewModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="qvTitle">Details</h3><button type="button" class="erp-modal-close" onclick="closeModal('quickViewModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="erp-modal-body" id="qvBody" style="font-size:13.5px;line-height:1.7;"></div>
+        <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('quickViewModal')">Close</button></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openQuickView(title, html) {
+    document.getElementById('qvTitle').textContent = title;
+    document.getElementById('qvBody').innerHTML = html;
+    openModal('quickViewModal');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Monthly Payroll | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Payroll Management{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Monthly Payroll &amp; Payslips</h2>
+        <p class="page-header-sub">Generate monthly payroll, confirm &amp; lock runs, settle loans, and print A4 payslips.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'hrm:payslip_batch' %}" target="_blank" class="btn btn-secondary"><i class="fa-solid fa-print"></i> Batch Payslips</a>
+        <a href="{% url 'hrm:excel_export' 'payroll' %}?month={{ selected_run.payroll_month|default:current_month }}" class="btn btn-excel"><i class="fa-solid fa-file-excel"></i> Export (.xlsx)</a>
+    </div>
+</div>
+
+<!-- Generate Payroll -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-calculator"></i> Generate Monthly Payroll</h3></div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% url 'hrm:payroll_generate' %}" style="display:flex; flex-wrap:wrap; gap:12px; align-items:end;">
+            {% csrf_token %}
+            <div class="form-group" style="margin-bottom:0; min-width:180px;">
+                <label class="form-label">Payroll Month (YYYY-MM) *</label>
+                <input type="month" name="payroll_month" value="{{ current_month }}" class="form-control" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0; min-width:200px;">
+                <label class="form-label">Department (Optional)</label>
+                <select name="department" class="form-control">
+                    <option value="">All Departments</option>
+                    {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Generate Payroll</button>
+        </form>
+    </div>
+</div>
+
+<!-- Payroll Runs -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-layer-group"></i> Payroll Runs</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Run #</th><th>Month</th><th>Department</th><th>Total Gross</th><th>Total Net</th><th>Status</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for r in runs %}
+                <tr>
+                    <td><span class="badge badge-info">#{{ r.pk }}</span></td>
+                    <td><strong>{{ r.payroll_month }}</strong></td>
+                    <td>{{ r.department.name|default:"All Departments" }}</td>
+                    <td>৳{{ r.total_gross|floatformat:2 }}</td>
+                    <td><strong style="color:#059669;">৳{{ r.total_net|floatformat:2 }}</strong></td>
+                    <td><span class="badge {% if r.status == 'CONFIRMED' or r.status == 'PAID' %}badge-success{% else %}badge-warning{% endif %}">{{ r.get_status_display }}</span></td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <a href="{% url 'hrm:payroll' %}?run_id={{ r.pk }}" class="btn-icon btn-icon-view"><i class="fa-solid fa-eye"></i> View Sheet</a>
+                            {% if is_hr_admin and r.status == 'DRAFT' %}
+                            <form method="post" action="{% url 'hrm:payroll_confirm' r.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon btn-icon-restore" onclick="return confirm('Confirm and lock this payroll run?')"><i class="fa-solid fa-lock"></i> Confirm &amp; Lock</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:24px;">No payroll runs generated yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Selected Payroll Sheet -->
+{% if selected_run %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-money-bill-wave"></i> Payroll Sheet: {{ selected_run.payroll_month }} (Run #{{ selected_run.pk }})</h3>
+        <span class="badge {% if selected_run.status == 'CONFIRMED' %}badge-success{% else %}badge-warning{% endif %}">{{ selected_run.get_status_display }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr><th>Employee</th><th>Basic</th><th>Allowances</th><th>Approved OT</th><th>Incentive</th><th>Deductions</th><th>Gross</th><th>Net Salary</th><th class="col-actions">Payslip</th></tr>
+            </thead>
+            <tbody>
+                {% for item in payroll_items %}
+                <tr>
+                    <td><span class="badge badge-info">{{ item.employee.employee_id }}</span> <strong>{{ item.employee.full_name }}</strong></td>
+                    <td>৳{{ item.basic_salary|floatformat:2 }}</td>
+                    <td>৳{{ item.allowances|floatformat:2 }}</td>
+                    <td>৳{{ item.ot_amount|floatformat:2 }} ({{ item.approved_ot_hours }}h)</td>
+                    <td>৳{{ item.incentive_amount|floatformat:2 }}</td>
+                    <td style="color:#DC2626;">৳{{ item.loan_deduction|add:item.advance_deduction|add:item.unpaid_leave_deduction|add:item.other_deduction }}</td>
+                    <td><strong>৳{{ item.gross_salary|floatformat:2 }}</strong></td>
+                    <td><strong style="color:#059669;">৳{{ item.net_salary|floatformat:2 }}</strong></td>
+                    <td class="col-actions">
+                        <a href="{% url 'hrm:payslip_pdf' item.pk %}" target="_blank" class="btn-icon btn-icon-edit"><i class="fa-solid fa-print"></i> A4 Payslip</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" style="text-align:center;color:var(--secondary-text);padding:24px;">No items in this payroll run.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Accounting Dashboard | BSK Bag ERP{% endblock %}
+{% block page_title %}Accounting &amp; Financial Dashboard{% endblock %}
+
+{% block app_menu %}
+    {% include "accounting/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .acc-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+    .acc-kpi-card {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        text-decoration: none;
+        color: inherit;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .acc-kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--primary);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+    .kpi-lbl { font-size: 11px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.4px; }
+    .kpi-val { font-size: 22px; font-weight: 800; color: var(--text); margin: 4px 0 2px; line-height: 1.2; }
+    .kpi-sub { font-size: 11.5px; color: var(--secondary-text); }
+    .kpi-ico { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+    .acc-grid-2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+    .chart-box { position: relative; height: 275px; width: 100%; }
+    @media (max-width: 1100px) { .acc-kpi-grid { grid-template-columns: repeat(2, 1fr); } .acc-grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) { .acc-kpi-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Accounting &amp; Financial Overview</h2>
+        <p class="page-header-sub">Double-entry ledger, live P&amp;L, inventory valuation, BD VAT/Tax &amp; party payables.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'accounting:expenses' %}" class="btn btn-primary"><i class="fa-solid fa-receipt"></i> Add Expense / VAT</a>
+        <a href="{% url 'accounting:general_ledger' %}" class="btn btn-dark"><i class="fa-solid fa-pen-nib"></i> Manual Journal</a>
+        <a href="{% url 'accounting:chart_of_accounts' %}" class="btn btn-secondary"><i class="fa-solid fa-sitemap"></i> Account Codes</a>
+    </div>
+</div>
+
+{% include "accounting/_filter_bar.html" with export_tab="income_statement" %}
+
+<!-- 8 Clickable KPI Cards -->
+<div class="acc-kpi-grid">
+    <a href="{% url 'accounting:income_statement' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Total Revenue</div><div class="kpi-val" style="color:#4F46E5;">৳{{ total_revenue|floatformat:0 }}</div><div class="kpi-sub">{{ period_label }}</div></div>
+        <div class="kpi-ico" style="background:#EEF2FF; color:#4F46E5;"><i class="fa-solid fa-chart-line"></i></div>
+    </a>
+    <a href="{% url 'accounting:income_statement' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Product Cost (COGS)</div><div class="kpi-val" style="color:#D97706;">৳{{ total_cogs|floatformat:0 }}</div><div class="kpi-sub">Gross Profit: ৳{{ gross_profit|floatformat:0 }}</div></div>
+        <div class="kpi-ico" style="background:#FEF3C7; color:#D97706;"><i class="fa-solid fa-boxes-packing"></i></div>
+    </a>
+    <a href="{% url 'accounting:expenses' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Operating Expenses</div><div class="kpi-val" style="color:#DC2626;">৳{{ total_opex|floatformat:0 }}</div><div class="kpi-sub">Salary, Loss, Overhead &amp; Tax</div></div>
+        <div class="kpi-ico" style="background:#FEE2E2; color:#DC2626;"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+    </a>
+    <a href="{% url 'accounting:income_statement' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Net Profit / Loss</div><div class="kpi-val" style="color:{% if net_profit >= 0 %}#059669{% else %}#DC2626{% endif %};">৳{{ net_profit|floatformat:0 }}</div><div class="kpi-sub">Margin: {{ profit_margin }}%</div></div>
+        <div class="kpi-ico" style="background:#ECFDF5; color:#059669;"><i class="fa-solid fa-sack-dollar"></i></div>
+    </a>
+    <a href="{% url 'accounting:balance_sheet' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Net Inventory Value</div><div class="kpi-val" style="color:#0284C7;">৳{{ live_inventory_value|floatformat:0 }}</div><div class="kpi-sub">Write-offs: -৳{{ manual_inventory_writeoff|floatformat:0 }}</div></div>
+        <div class="kpi-ico" style="background:#E0F2FE; color:#0284C7;"><i class="fa-solid fa-warehouse"></i></div>
+    </a>
+    <a href="{% url 'accounting:balance_sheet' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Cash &amp; Bank</div><div class="kpi-val" style="color:#059669;">৳{{ cash_and_bank_total|floatformat:0 }}</div><div class="kpi-sub">Cash + Bank + Wallet</div></div>
+        <div class="kpi-ico" style="background:#DCFCE7; color:#059669;"><i class="fa-solid fa-wallet"></i></div>
+    </a>
+    <a href="{% url 'accounting:expenses' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">BD VAT &amp; Tax Payable</div><div class="kpi-val" style="color:#D97706;">৳{{ vat_tax_payable_total|floatformat:0 }}</div><div class="kpi-sub">NBR VAT + VDS/TDS</div></div>
+        <div class="kpi-ico" style="background:#FEF3C7; color:#D97706;"><i class="fa-solid fa-landmark"></i></div>
+    </a>
+    <a href="{% url 'accounting:party_ledger' %}" class="acc-kpi-card">
+        <div><div class="kpi-lbl">Supplier Payable Due</div><div class="kpi-val" style="color:#DC2626;">৳{{ live_supplier_due|floatformat:0 }}</div><div class="kpi-sub">View Vendor Ledger &rarr;</div></div>
+        <div class="kpi-ico" style="background:#FEE2E2; color:#DC2626;"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+    </a>
+</div>
+
+<!-- Charts -->
+<div class="acc-grid-2">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-column"></i> Financial Performance ({{ period_label }})</h3>
+            <a href="{% url 'accounting:income_statement' %}" style="font-size:12.5px;font-weight:600;color:var(--primary);text-decoration:none;">P&amp;L Statement &rarr;</a>
+        </div>
+        <div class="chart-box"><canvas id="finBarChart"></canvas></div>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-pie"></i> Liquidity &amp; Liabilities Mix</h3>
+            <a href="{% url 'accounting:balance_sheet' %}" style="font-size:12.5px;font-weight:600;color:var(--primary);text-decoration:none;">Balance Sheet &rarr;</a>
+        </div>
+        <div class="chart-box"><canvas id="finMixChart"></canvas></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (typeof Chart === 'undefined') return;
+    const rev = parseFloat("{{ total_revenue|default:0 }}") || 0;
+    const cogs = parseFloat("{{ total_cogs|default:0 }}") || 0;
+    const gross = parseFloat("{{ gross_profit|default:0 }}") || 0;
+    const opex = parseFloat("{{ total_opex|default:0 }}") || 0;
+    const net = parseFloat("{{ net_profit|default:0 }}") || 0;
+
+    new Chart(document.getElementById('finBarChart'), {
+        type: 'bar',
+        data: {
+            labels: ['Sales', 'COGS', 'Gross Profit', 'OpEx', 'Net Profit'],
+            datasets: [{
+                data: [rev, cogs, Math.abs(gross), opex, Math.abs(net)],
+                backgroundColor: ['#4F46E5', '#D97706', gross >= 0 ? '#10B981' : '#EF4444', '#64748B', net >= 0 ? '#059669' : '#B91C1C'],
+                borderRadius: 6, maxBarThickness: 42
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } }
+    });
+
+    const cash = Math.max(parseFloat("{{ cash_and_bank_total|default:0 }}") || 0, 0);
+    const inv = Math.max(parseFloat("{{ live_inventory_value|default:0 }}") || 0, 0);
+    const vat = Math.max(parseFloat("{{ vat_tax_payable_total|default:0 }}") || 0, 0);
+    const due = Math.max(parseFloat("{{ live_supplier_due|default:0 }}") || 0, 0);
+    const sum = cash + inv + vat + due;
+
+    new Chart(document.getElementById('finMixChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Cash & Bank', 'Inventory', 'VAT & Tax', 'Supplier Due'],
+            datasets: [{
+                data: sum > 0 ? [cash, inv, vat, due] : [1],
+                backgroundColor: sum > 0 ? ['#059669', '#0284C7', '#D97706', '#DC2626'] : ['#E2E8F0'],
+                borderWidth: 2, borderColor: '#FFFFFF'
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } } }
+    });
+});
+</script>
+{% endblock %}

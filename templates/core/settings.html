@@ -1,0 +1,493 @@
+{% extends "base.html" %}
+
+{% block title %}System Settings | BSK Bag Manufacturing ERP{% endblock %}
+{% block page_title %}System &amp; Localization Settings{% endblock %}
+
+{% block extra_css %}
+<style>
+    .modern-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .modern-kpi-card {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 18px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .mk-label { font-size: 11px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.5px; }
+    .mk-value { font-size: 20px; font-weight: 800; margin: 4px 0 2px; line-height: 1.25; }
+    .mk-sub { font-size: 12px; color: var(--secondary-text); font-weight: 500; }
+    .mk-icon { width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+
+    .mk-blue   .mk-value { color: #0284C7; }
+    .mk-blue   .mk-icon  { background-color: #E0F2FE; color: #0284C7; }
+    .mk-green  .mk-value { color: #059669; }
+    .mk-green  .mk-icon  { background-color: #D1FAE5; color: #059669; }
+    .mk-purple .mk-value { color: #4F46E5; }
+    .mk-purple .mk-icon  { background-color: #E0E7FF; color: #4F46E5; }
+
+    .split-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        align-items: start;
+    }
+
+    .switch-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        background-color: #F8FAFC;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        margin: 12px 0 16px;
+    }
+    .switch-box-text strong { display: block; font-size: 13px; color: var(--text); }
+    .switch-box-text span { font-size: 12px; color: var(--secondary-text); }
+
+    .scroll-table-box {
+        max-height: 360px;
+        overflow-y: auto;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    .pass-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .pass-input-wrap .form-control {
+        padding-right: 40px;
+    }
+    .pass-eye-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        border: none;
+        background: transparent;
+        color: var(--secondary-text);
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 13px;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .pass-eye-btn:hover {
+        color: var(--primary);
+        background-color: #EFF6FF;
+    }
+
+    @media (max-width: 1024px) {
+        .modern-kpi-grid { grid-template-columns: minmax(0, 1fr); }
+        .split-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">{{ company.name }} &mdash; System Settings</h2>
+        <p class="page-header-sub">Configure organization profile, default currency &amp; country, world localization lists, and ID sequences.</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{% url 'core:audit_log' %}" class="btn btn-secondary"><i class="fa-solid fa-clock-rotate-left"></i> View Audit Log</a>
+    </div>
+</div>
+
+<!-- Top Summary Cards (Application Standard) -->
+<div class="modern-kpi-grid">
+    <div class="modern-kpi-card mk-blue">
+        <div>
+            <div class="mk-label">Default Country</div>
+            <div class="mk-value">
+                {% if global_setting.country %}{{ global_setting.country.name }} ({{ global_setting.country.code }}){% else %}{{ global_setting.default_country }}{% endif %}
+            </div>
+            <div class="mk-sub">Active Regional Default</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-earth-asia"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-green">
+        <div>
+            <div class="mk-label">Base Currency</div>
+            <div class="mk-value">
+                {% if global_setting.currency %}{{ global_setting.currency.code }} ({{ global_setting.currency.symbol }}){% else %}{{ global_setting.default_currency }} (৳){% endif %}
+            </div>
+            <div class="mk-sub">Default Reporting &amp; Trade Currency</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-coins"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-purple">
+        <div>
+            <div class="mk-label">System Timezone</div>
+            <div class="mk-value">{{ global_setting.timezone }}</div>
+            <div class="mk-sub">{{ countries.count }} Countries &bull; {{ currencies.count }} Currencies</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-clock"></i></div>
+    </div>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'general' %}active{% endif %}"
+            data-tab-group="settings"
+            onclick="switchTab('settings', 'tab-general', this)">
+        <i class="fa-solid fa-building"></i> General &amp; Regional Defaults
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'localization' %}active{% endif %}"
+            data-tab-group="settings"
+            onclick="switchTab('settings', 'tab-localization', this)">
+        <i class="fa-solid fa-globe"></i> World Countries &amp; Currencies ({{ countries.count }} / {{ currencies.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'system' %}active{% endif %}"
+            data-tab-group="settings"
+            onclick="switchTab('settings', 'tab-system', this)">
+        <i class="fa-solid fa-hashtag"></i> ID Sequences
+    </button>
+</div>
+
+<!-- TAB 1: General & Regional Defaults -->
+<div id="tab-general" class="ui-tab-pane {% if active_ui_tab == 'general' %}active{% endif %}" data-tab-group="settings">
+    <div class="split-grid">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-industry"></i> Company Profile</h3>
+                <span class="badge badge-info">Organization</span>
+            </div>
+            <form method="post" action="{% url 'core:settings' %}" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="company">
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="name">Company Display Name *</label>
+                        <input type="text" id="name" name="name" class="form-control" value="{{ company.name }}" required>
+                        {% if field_errors.name %}<div class="field-error">{{ field_errors.name }}</div>{% endif %}
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="legal_name">Registered Legal Name</label>
+                        <input type="text" id="legal_name" name="legal_name" class="form-control" value="{{ company.legal_name }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="phone">Phone Number</label>
+                        <input type="text" id="phone" name="phone" class="form-control" value="{{ company.phone }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="email">Official Email</label>
+                        <input type="email" id="email" name="email" class="form-control" value="{{ company.email }}">
+                        {% if field_errors.email %}<div class="field-error">{{ field_errors.email }}</div>{% endif %}
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="tax_id">BIN / Tax Registration ID</label>
+                        <input type="text" id="tax_id" name="tax_id" class="form-control" value="{{ company.tax_id }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="website">Website</label>
+                        <input type="url" id="website" name="website" class="form-control" value="{{ company.website }}" placeholder="https://">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="address">Factory &amp; Corporate Address</label>
+                    <textarea id="address" name="address" class="form-control">{{ company.address }}</textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-check"></i> Save Company Profile
+                </button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-sliders"></i> Regional &amp; ERP Defaults</h3>
+                <span class="badge badge-success">Active Across All Apps</span>
+            </div>
+            <form method="post" action="{% url 'core:settings' %}" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="global_setting">
+
+                <div class="form-group">
+                    <label class="form-label">Default Country *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'country' %}">
+                        <input type="hidden" name="country_id" class="smart-dropdown-value" value="{{ global_setting.country.id|default:'' }}">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search country by name or code..."
+                                   value="{% if global_setting.country %}{{ global_setting.country.name }} ({{ global_setting.country.code }}){% endif %}" autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                    {% if field_errors.country_id %}<div class="field-error">{{ field_errors.country_id }}</div>{% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Default Base Currency * <span style="color:var(--secondary-text);font-weight:400;">(Default: BDT - ৳)</span></label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                        <input type="hidden" name="currency_id" class="smart-dropdown-value" value="{{ global_setting.currency.id|default:'' }}">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search currency (e.g. BDT, Taka, USD)..."
+                                   value="{% if global_setting.currency %}{{ global_setting.currency.code }} - {{ global_setting.currency.name }} ({{ global_setting.currency.symbol }}){% endif %}" autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                    {% if field_errors.currency_id %}<div class="field-error">{{ field_errors.currency_id }}</div>{% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="timezone">System Timezone *</label>
+                    <input type="text" id="timezone" name="timezone" class="form-control" value="{{ global_setting.timezone }}" required>
+                    {% if field_errors.timezone %}<div class="field-error">{{ field_errors.timezone }}</div>{% endif %}
+                </div>
+
+                <div class="switch-box">
+                    <div class="switch-box-text">
+                        <strong>Mandatory Sample Approval Gate</strong>
+                        <span>Require client sample approval before starting mass production.</span>
+                    </div>
+                    <input type="checkbox" id="require_sample_approval_default" name="require_sample_approval_default"
+                           style="width:18px;height:18px;cursor:pointer;" {% if global_setting.require_sample_approval_default %}checked{% endif %}>
+                </div>
+
+                {% if is_super_admin and super_mail_settings %}
+                <div class="form-group">
+                    <label class="form-label" for="super_admin_email">
+                        Email <span class="badge badge-purple" style="margin-left:6px;">Super Admin Only</span>
+                    </label>
+                    <input type="email"
+                           id="super_admin_email"
+                           name="super_admin_email"
+                           class="form-control"
+                           value="{{ super_mail_settings.sender_email }}"
+                           placeholder="e.g. superadmin@gmail.com"
+                           autocomplete="off">
+                    {% if field_errors.super_admin_email %}<div class="field-error">{{ field_errors.super_admin_email }}</div>{% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="super_admin_app_password">
+                        App Password <span class="badge badge-purple" style="margin-left:6px;">Super Admin Only</span>
+                    </label>
+                    <div class="pass-input-wrap">
+                        <input type="password"
+                               id="super_admin_app_password"
+                               name="super_admin_app_password"
+                               class="form-control"
+                               value=""
+                               placeholder="{% if super_mail_settings.has_app_password %}Saved (leave blank to keep unchanged){% else %}Enter 16-character App Password{% endif %}"
+                               autocomplete="new-password">
+                        <button type="button"
+                                class="pass-eye-btn"
+                                onclick="toggleSettingsPassword('super_admin_app_password', 'super_admin_app_pass_icon')"
+                                title="Show / Hide App Password"
+                                aria-label="Show or hide App Password">
+                            <i class="fa-solid fa-eye" id="super_admin_app_pass_icon"></i>
+                        </button>
+                    </div>
+                    {% if field_errors.super_admin_app_password %}<div class="field-error">{{ field_errors.super_admin_app_password }}</div>{% endif %}
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-check"></i> Save Regional Defaults
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: World Countries & Currencies Management -->
+<div id="tab-localization" class="ui-tab-pane {% if active_ui_tab == 'localization' %}active{% endif %}" data-tab-group="settings">
+    <div class="split-grid">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-earth-americas"></i> World Countries</h3>
+                <span class="badge badge-info">{{ countries.count }} Total</span>
+            </div>
+
+            <form method="post" action="{% url 'core:settings' %}" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="add_country">
+                <div class="form-grid" style="grid-template-columns: 2fr 1fr 1fr;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="country_name">Country Name *</label>
+                        <input type="text" id="country_name" name="country_name" class="form-control" placeholder="e.g. Sweden" required>
+                        {% if field_errors.country_name %}<div class="field-error">{{ field_errors.country_name }}</div>{% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="country_code">ISO Code *</label>
+                        <input type="text" id="country_code" name="country_code" class="form-control" placeholder="e.g. SE" maxlength="10" required>
+                        {% if field_errors.country_code %}<div class="field-error">{{ field_errors.country_code }}</div>{% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="phone_code">Dial Code</label>
+                        <input type="text" id="phone_code" name="phone_code" class="form-control" placeholder="+46">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:12px;">
+                    <i class="fa-solid fa-plus"></i> Add Country
+                </button>
+            </form>
+
+            <div class="scroll-table-box">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Country</th>
+                            <th>Code</th>
+                            <th>Dial Code</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in countries %}
+                        <tr>
+                            <td><strong>{{ c.name }}</strong></td>
+                            <td><span class="badge badge-info">{{ c.code }}</span></td>
+                            <td>{{ c.phone_code|default:"-" }}</td>
+                            <td>
+                                {% if c.is_active %}<span class="badge badge-success">Active</span>
+                                {% else %}<span class="badge badge-danger">Inactive</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-money-bill-wave"></i> World Currencies</h3>
+                <span class="badge badge-info">{{ currencies.count }} Total</span>
+            </div>
+
+            <form method="post" action="{% url 'core:settings' %}" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="form_type" value="add_currency">
+                <div class="form-grid" style="grid-template-columns: 2fr 1fr 1fr;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="currency_name">Currency Name *</label>
+                        <input type="text" id="currency_name" name="currency_name" class="form-control" placeholder="e.g. Bangladeshi Taka" required>
+                        {% if field_errors.currency_name %}<div class="field-error">{{ field_errors.currency_name }}</div>{% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="currency_code">Code *</label>
+                        <input type="text" id="currency_code" name="currency_code" class="form-control" placeholder="e.g. BDT" maxlength="10" required>
+                        {% if field_errors.currency_code %}<div class="field-error">{{ field_errors.currency_code }}</div>{% endif %}
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="currency_symbol">Symbol *</label>
+                        <input type="text" id="currency_symbol" name="currency_symbol" class="form-control" placeholder="৳" maxlength="10" required>
+                        {% if field_errors.currency_symbol %}<div class="field-error">{{ field_errors.currency_symbol }}</div>{% endif %}
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:12px;">
+                    <i class="fa-solid fa-plus"></i> Add Currency
+                </button>
+            </form>
+
+            <div class="scroll-table-box">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Currency</th>
+                            <th>Code</th>
+                            <th>Symbol</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cur in currencies %}
+                        <tr>
+                            <td><strong>{{ cur.name }}</strong></td>
+                            <td><span class="badge badge-info">{{ cur.code }}</span></td>
+                            <td><strong>{{ cur.symbol }}</strong></td>
+                            <td>
+                                {% if cur.is_active %}<span class="badge badge-success">Active</span>
+                                {% else %}<span class="badge badge-danger">Inactive</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 3: ID Sequences -->
+<div id="tab-system" class="ui-tab-pane {% if active_ui_tab == 'system' %}active{% endif %}" data-tab-group="settings">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-hashtag"></i> Automatic Reference ID Sequences</h3>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Prefix</th>
+                        <th>Include Year</th>
+                        <th>Padding</th>
+                        <th>Last Generated Number</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for seq in sequences %}
+                    <tr>
+                        <td><strong>{{ seq.code }}</strong></td>
+                        <td>{{ seq.prefix }}</td>
+                        <td>{% if seq.include_year %}<span class="badge badge-info">Yes</span>{% else %}No{% endif %}</td>
+                        <td>{{ seq.padding }}</td>
+                        <td>{{ seq.last_number }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;">
+                            No ID sequences generated yet. Sequences will appear automatically as records are created.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleSettingsPassword(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (!input) return;
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    if (icon) {
+        icon.className = reveal ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+    }
+}
+</script>
+{% endblock %}

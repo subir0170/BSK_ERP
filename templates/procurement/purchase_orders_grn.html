@@ -1,0 +1,455 @@
+{% extends "base.html" %}
+
+{% block title %}Purchase Orders & GRN | Procurement | BSK Bag ERP{% endblock %}
+{% block page_title %}Purchase Orders &amp; Goods Receipt (GRN){% endblock %}
+
+{% block app_menu %}
+    {% include "procurement/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 920px; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .po-line-grid {
+        display: grid;
+        grid-template-columns: 2.3fr 1fr 1fr 1.3fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    .grn-line-grid {
+        display: grid;
+        grid-template-columns: 2fr 0.9fr 1.4fr 1fr;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 768px) {
+        .po-line-grid, .grn-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Purchase Orders &amp; Goods Receipt Notes (GRN)</h2>
+        <p class="page-header-sub">Issue raw material Purchase Orders and receive goods into Inventory racks with one-click GRN stock posting.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'pos' %}active{% endif %}"
+            data-tab-group="pog_tabs"
+            onclick="switchTab('pog_tabs', 'tab-pos', this)">
+        <i class="fa-solid fa-file-invoice"></i> Purchase Orders ({{ pos.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'grns' %}active{% endif %}"
+            data-tab-group="pog_tabs"
+            onclick="switchTab('pog_tabs', 'tab-grns', this)">
+        <i class="fa-solid fa-boxes-packing"></i> Goods Receipt Notes / GRN ({{ grns.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Purchase Orders -->
+<div id="tab-pos" class="ui-tab-pane {% if active_ui_tab == 'pos' %}active{% endif %}" data-tab-group="pog_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-file-invoice"></i> Purchase Orders Directory</h3>
+            <div class="card-header-right">
+                <select id="poStatusFilter" class="filter-select" onchange="filterTableMulti('posTable', 'poSearchInput', 'poStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="draft">Draft</option>
+                    <option value="issued">Issued</option>
+                    <option value="partially_received">Partially Received</option>
+                    <option value="received">Fully Received</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="poSearchInput" class="live-search-input" placeholder="Search PO ID, supplier..." oninput="filterTableMulti('posTable', 'poSearchInput', 'poStatusFilter')">
+                </div>
+                <a href="?export=pos" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+                <button type="button" class="btn btn-primary" onclick="openModal('newPoModal')">
+                    <i class="fa-solid fa-plus"></i> New Purchase Order
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="posTable">
+                <thead>
+                    <tr>
+                        <th>PO Number</th>
+                        <th>Supplier</th>
+                        <th>Order / Due Date</th>
+                        <th>Materials</th>
+                        <th>Grand Total</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for po in pos %}
+                    <tr data-filter="{{ po.status|lower }}">
+                        <td>
+                            <span class="badge badge-info">{{ po.reference_id }}</span>
+                            {% if po.incoterms %}<div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ po.incoterms }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ po.supplier.name }}</strong>
+                            {% if po.sales_order %}<div style="font-size:11px;color:var(--purple);">For {{ po.sales_order.reference_id }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <div>{{ po.order_date|date:"Y-m-d" }}</div>
+                            {% if po.expected_delivery_date %}<div style="font-size:11px;color:var(--secondary-text);">Due: {{ po.expected_delivery_date|date:"Y-m-d" }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ po.lines.count }} Item(s)</strong>
+                            <div style="font-size:11px;color:var(--secondary-text);">
+                                {% for l in po.lines.all %}{{ l.raw_material.name }} ({{ l.received_quantity|floatformat:0 }}/{{ l.ordered_quantity|floatformat:0 }}){% if not forloop.last %}, {% endif %}{% endfor %}
+                            </div>
+                        </td>
+                        <td><strong>{{ po.currency.symbol }}{{ po.grand_total|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">{{ po.currency.code }}</span></td>
+                        <td>
+                            {% if po.status == 'RECEIVED' %}<span class="badge badge-success">Fully Received</span>
+                            {% elif po.status == 'PARTIALLY_RECEIVED' %}<span class="badge badge-purple">Partially Received</span>
+                            {% elif po.status == 'ISSUED' %}<span class="badge badge-info">Issued</span>
+                            {% else %}<span class="badge badge-warning">Draft</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if po.status == 'DRAFT' %}
+                                <form method="post" action="{% url 'procurement:purchase_orders_grn' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="issue_po">
+                                    <input type="hidden" name="po_id" value="{{ po.id }}">
+                                    <button type="submit" class="btn-icon btn-icon-edit">
+                                        <i class="fa-solid fa-paper-plane"></i> Issue PO
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if po.status == 'ISSUED' or po.status == 'PARTIALLY_RECEIVED' %}
+                                <button type="button" class="btn-icon btn-icon-restore" onclick="openGrnModal('po-lines-{{ po.id }}', '{{ po.id }}', '{{ po.reference_id|escapejs }} - {{ po.supplier.name|escapejs }}')">
+                                    <i class="fa-solid fa-truck-ramp-box"></i> Receive Goods (GRN)
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No purchase orders yet. Click "+ New Purchase Order" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Templates for Each PO's Pending Lines (Used when clicking Receive Goods) -->
+{% for po in pos %}
+<div id="po-lines-{{ po.id }}" style="display:none;">
+    {% for l in po.lines.all %}
+        {% if l.pending_quantity > 0 %}
+        <div class="line-row-card">
+            <input type="hidden" name="grn_po_line_id[]" value="{{ l.id }}">
+            <div class="grn-line-grid">
+                <div>
+                    <label class="form-label">Raw Material (Pending: {{ l.pending_quantity|floatformat:2 }} {{ l.raw_material.unit.short_code }})</label>
+                    <input type="text" class="form-control" value="{{ l.raw_material.reference_id }} - {{ l.raw_material.name }}" readonly>
+                </div>
+                <div>
+                    <label class="form-label">Receive Qty *</label>
+                    <input type="number" step="0.001" name="grn_received_qty[]" class="form-control" value="{{ l.pending_quantity }}" max="{{ l.pending_quantity }}" required>
+                </div>
+                <div>
+                    <label class="form-label">Store Rack / Location *</label>
+                    <select name="grn_location_id[]" class="form-control">
+                        {% for loc in locations %}
+                        <option value="{{ loc.id }}" {% if loc.id == l.raw_material.internal_location.id %}selected{% endif %}>
+                            {{ loc.warehouse.reference_id }} / {{ loc.code }} - {{ loc.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Lot / Roll No.</label>
+                    <input type="text" name="grn_batch_no[]" class="form-control" placeholder="e.g. LOT-2026-A">
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    {% endfor %}
+</div>
+{% endfor %}
+
+<!-- TAB 2: Goods Receipt Notes (GRN) -->
+<div id="tab-grns" class="ui-tab-pane {% if active_ui_tab == 'grns' %}active{% endif %}" data-tab-group="pog_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-boxes-packing"></i> Goods Receipt Notes (Stock Posted to Inventory)</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search GRN ID, PO, challan..." oninput="liveFilterTable(this, 'grnsTable')">
+                </div>
+                <a href="?export=grns" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="grnsTable">
+                <thead>
+                    <tr>
+                        <th>GRN ID</th>
+                        <th>Purchase Order</th>
+                        <th>Supplier</th>
+                        <th>Receipt Date</th>
+                        <th>Challan / Invoice</th>
+                        <th>Received Items</th>
+                        <th>QC &amp; Stock</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for g in grns %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ g.reference_id }}</span></td>
+                        <td><span class="badge badge-purple">{{ g.purchase_order.reference_id }}</span></td>
+                        <td><strong>{{ g.purchase_order.supplier.name }}</strong></td>
+                        <td>{{ g.receipt_date|date:"Y-m-d" }}</td>
+                        <td>{{ g.challan_number|default:"-" }}</td>
+                        <td>
+                            {% for gl in g.lines.all %}
+                                <div><strong>+{{ gl.received_quantity|floatformat:2 }}</strong> {{ gl.raw_material.name }} &rarr; <code>{{ gl.destination_location.code }}</code></div>
+                            {% endfor %}
+                        </td>
+                        <td><span class="badge badge-success"><i class="fa-solid fa-check"></i> {{ g.get_qc_status_display }} &bull; Stock Posted</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No Goods Receipt Notes yet. Issue a PO and click "Receive Goods (GRN)".</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Create Purchase Order -->
+<div class="erp-modal-backdrop" id="newPoModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-invoice"></i> Create Purchase Order (PO)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newPoModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:purchase_orders_grn' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_po">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Supplier *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'supplier' %}">
+                            <input type="hidden" name="po_supplier_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search supplier..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Currency *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="po_currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search currency (BDT, USD)..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Link Material Requisition (Optional)</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'material_requisition' %}">
+                            <input type="hidden" name="po_mr_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search MR-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Link Sales Order (Optional)</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'sales_order' %}">
+                            <input type="hidden" name="po_so_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search SO-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="po_date">Order Date *</label>
+                        <input type="date" id="po_date" name="po_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="po_expected_delivery">Expected Delivery Date</label>
+                        <input type="date" id="po_expected_delivery" name="po_expected_delivery" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="po_incoterms">Incoterms / Delivery Term</label>
+                        <input type="text" id="po_incoterms" name="po_incoterms" class="form-control" placeholder="e.g. Ex-Factory, FOB Ningbo, CIF">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="po_shipping_mode">Shipping Mode</label>
+                        <input type="text" id="po_shipping_mode" name="po_shipping_mode" class="form-control" placeholder="e.g. Local Covered Van, Sea Freight">
+                    </div>
+                </div>
+
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Raw Materials to Order</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addPoLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Material Line
+                        </button>
+                    </div>
+                    <div id="poLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="po_notes">Supplier Instructions &amp; Quality Terms</label>
+                    <textarea id="po_notes" name="po_notes" class="form-control" placeholder="GSM tolerance, color fastness standard, packing instructions"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newPoModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Purchase Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Receive Goods (GRN -> Auto Inventory Stock IN) -->
+<div class="erp-modal-backdrop" id="receiveGrnModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="grnModalTitle"><i class="fa-solid fa-truck-ramp-box" style="color:var(--success);"></i> Receive Goods (GRN)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('receiveGrnModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'procurement:purchase_orders_grn' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="receive_grn">
+            <input type="hidden" name="grn_po_id" id="grn_po_id" value="">
+            <div class="erp-modal-body">
+                <div style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:12.5px;font-weight:600;">
+                    <i class="fa-solid fa-boxes-stacked"></i> Confirming this GRN will automatically post Stock IN and increase Inventory balances.
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="grn_date">Receipt Date *</label>
+                        <input type="date" id="grn_date" name="grn_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="grn_challan">Supplier Challan / Invoice No.</label>
+                        <input type="text" id="grn_challan" name="grn_challan" class="form-control" placeholder="e.g. CH-2026-889">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="grn_vehicle">Vehicle / Container No.</label>
+                        <input type="text" id="grn_vehicle" name="grn_vehicle" class="form-control" placeholder="Optional truck/container ID">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="grn_qc">Incoming QC Status</label>
+                        <select id="grn_qc" name="grn_qc" class="form-control">
+                            {% for code, label in qc_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="line-items-box" id="grnLinesContainer"></div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="grn_notes">Storekeeper Remarks</label>
+                    <input type="text" id="grn_notes" name="grn_notes" class="form-control" placeholder="Roll count, weight check, or inspection remarks">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('receiveGrnModal')">Cancel</button>
+                <button type="submit" class="btn btn-success"><i class="fa-solid fa-check-double"></i> Confirm GRN &amp; Post Stock</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function addPoLineRow() {
+        const container = document.getElementById('poLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="po-line-grid">
+                <div>
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="po_raw_material_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search raw material..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Order Qty *</label>
+                    <input type="number" step="0.001" name="po_quantity[]" class="form-control" value="500" required>
+                </div>
+                <div>
+                    <label class="form-label">Unit Price *</label>
+                    <input type="number" step="0.01" name="po_unit_price[]" class="form-control" value="0.00" required>
+                </div>
+                <div>
+                    <label class="form-label">Shade / Spec Note</label>
+                    <input type="text" name="po_spec_note[]" class="form-control" placeholder="e.g. Jet Black">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+    }
+
+    function openGrnModal(templateId, poId, poTitle) {
+        document.getElementById('grn_po_id').value = poId;
+        document.getElementById('grnModalTitle').innerHTML = '<i class="fa-solid fa-truck-ramp-box" style="color:var(--success);"></i> Receive Goods (' + poTitle + ')';
+        const tpl = document.getElementById(templateId);
+        document.getElementById('grnLinesContainer').innerHTML = tpl ? tpl.innerHTML : '';
+        openModal('receiveGrnModal');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        addPoLineRow();
+    });
+</script>
+{% endblock %}

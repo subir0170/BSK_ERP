@@ -1,0 +1,399 @@
+{% extends "base.html" %}
+
+{% block title %}Bill of Materials (BOM) | Manufacturing | BSK Bag ERP{% endblock %}
+{% block page_title %}Bill of Materials (BOM Recipes){% endblock %}
+
+{% block app_menu %}
+    {% include "manufacturing/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 940px; }
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .bom-line-grid {
+        display: grid;
+        grid-template-columns: 2fr 1.1fr 0.9fr 0.8fr 1.2fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 768px) {
+        .bom-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Bag Bill of Materials (BOM Recipes)</h2>
+        <p class="page-header-sub">Define exact fabric, zipper, webbing, unit, wastage %, labor &amp; SMV consumption required per bag design.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-sitemap"></i> Standard BOM Directory ({{ boms.count }})</h3>
+        <div class="card-header-right">
+            <select id="bomStatusFilter" class="filter-select" onchange="filterTableMulti('bomsTable', 'bomSearchInput', 'bomStatusFilter')">
+                <option value="">All Status</option>
+                <option value="active">Active Only</option>
+                <option value="archived">Archived Only</option>
+            </select>
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="bomSearchInput" class="live-search-input" placeholder="Search BOM ID, design, bag..." oninput="filterTableMulti('bomsTable', 'bomSearchInput', 'bomStatusFilter')">
+            </div>
+            <a href="?export=boms" class="btn btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+            </a>
+            <button type="button" class="btn btn-primary" onclick="openModal('newBomModal')">
+                <i class="fa-solid fa-plus"></i> Create New BOM
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="bomsTable">
+            <thead>
+                <tr>
+                    <th>BOM ID</th>
+                    <th>BOM Name &amp; Design</th>
+                    <th>Components</th>
+                    <th>Material Cost / Bag</th>
+                    <th>Labor + Overhead</th>
+                    <th>SMV</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in boms %}
+                <tr class="clickable-row" data-filter="{% if b.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                    <td><span class="badge badge-info">{{ b.reference_id }}</span></td>
+                    <td>
+                        <strong>{{ b.name }}</strong>
+                        <div style="font-size:11.5px;color:var(--secondary-text);">
+                            <span class="badge badge-purple">{{ b.design_version.version_code }}</span> {{ b.product.name }}
+                        </div>
+                    </td>
+                    <td><strong>{{ b.lines.count }} Item(s)</strong></td>
+                    <td><strong style="color:#059669;">৳{{ b.estimated_material_cost_per_unit|floatformat:2 }}</strong></td>
+                    <td>৳{{ b.labor_cost_per_unit|floatformat:2 }} + ৳{{ b.overhead_cost_per_unit|floatformat:2 }}</td>
+                    <td>{{ b.estimated_smv|floatformat:1 }} min</td>
+                    <td>
+                        {% if b.is_active %}<span class="badge badge-success">Active</span>
+                        {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view"
+                                onclick="viewBomDetails('bom-tpl-{{ b.id }}', '{{ b.reference_id|escapejs }} - {{ b.name|escapejs }}')">
+                                <i class="fa-solid fa-eye"></i> View Recipe
+                            </button>
+                            {% if b.is_active %}
+                            <button type="button" class="btn-icon btn-icon-archive"
+                                onclick="openConfirmModal({
+                                    title: 'Archive BOM?',
+                                    message: 'Are you sure you want to archive {{ b.reference_id|escapejs }} ({{ b.name|escapejs }})?',
+                                    actionUrl: '{% url "manufacturing:bom_recipes" %}',
+                                    formType: 'archive_bom',
+                                    idField: 'bom_id',
+                                    idValue: '{{ b.id }}',
+                                    btnClass: 'btn-danger',
+                                    btnText: 'Yes, Archive'
+                                })">
+                                <i class="fa-solid fa-box-archive"></i> Archive
+                            </button>
+                            {% else %}
+                            <button type="button" class="btn-icon btn-icon-restore"
+                                onclick="openConfirmModal({
+                                    title: 'Restore BOM?',
+                                    message: 'Are you sure you want to unarchive {{ b.reference_id|escapejs }} ({{ b.name|escapejs }})?',
+                                    actionUrl: '{% url "manufacturing:bom_recipes" %}',
+                                    formType: 'unarchive_bom',
+                                    idField: 'bom_id',
+                                    idValue: '{{ b.id }}',
+                                    btnClass: 'btn-success',
+                                    btnText: 'Yes, Restore'
+                                })">
+                                <i class="fa-solid fa-rotate-left"></i> Unarchive
+                            </button>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;">No Bill of Materials yet. Click "+ Create New BOM" to define bag material consumption.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Hidden Recipe Detail Templates for View Modal -->
+{% for b in boms %}
+<div id="bom-tpl-{{ b.id }}" style="display:none;">
+    <div class="view-detail-grid" style="margin-bottom:14px;">
+        <div class="view-detail-item"><div class="view-detail-label">Design Version</div><div class="view-detail-value">{{ b.design_version.version_code }} ({{ b.product.name }})</div></div>
+        <div class="view-detail-item"><div class="view-detail-label">Est. Material Cost / Bag</div><div class="view-detail-value" style="color:#059669;">৳{{ b.estimated_material_cost_per_unit|floatformat:2 }}</div></div>
+        <div class="view-detail-item"><div class="view-detail-label">Labor &amp; Overhead / Bag</div><div class="view-detail-value">৳{{ b.labor_cost_per_unit|floatformat:2 }} / ৳{{ b.overhead_cost_per_unit|floatformat:2 }}</div></div>
+        <div class="view-detail-item"><div class="view-detail-label">Standard Minute Value (SMV)</div><div class="view-detail-value">{{ b.estimated_smv|floatformat:2 }} mins</div></div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Raw Material</th>
+                    <th>Unit</th>
+                    <th>Part / Placement</th>
+                    <th>Net / Bag</th>
+                    <th>Wastage %</th>
+                    <th>Total / Bag</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for l in b.lines.all %}
+                <tr>
+                    <td><strong>{{ l.raw_material.name }}</strong></td>
+                    <td><span class="badge badge-info">{{ l.unit.short_code|default:l.raw_material.unit.short_code }}</span></td>
+                    <td>{{ l.part_placement|default:"-" }}</td>
+                    <td>{{ l.quantity_per_unit|floatformat:4 }} {{ l.unit.short_code|default:l.raw_material.unit.short_code }}</td>
+                    <td>{{ l.wastage_percent|floatformat:2 }}%</td>
+                    <td><strong>{{ l.net_quantity_per_bag|floatformat:4 }} {{ l.unit.short_code|default:l.raw_material.unit.short_code }}</strong></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endfor %}
+
+<!-- MODAL 1: Create New BOM -->
+<div class="erp-modal-backdrop" id="newBomModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-sitemap"></i> Create Bill of Materials (BOM)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newBomModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'manufacturing:bom_recipes' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_bom">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="bom_name">BOM Recipe Name *</label>
+                        <input type="text" id="bom_name" name="bom_name" class="form-control" placeholder="e.g. Standard BOM - Alpine Backpack V01" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Target Bag Design Version *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'design_version' %}">
+                            <input type="hidden" name="bom_version_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search DSG-XXXXX-V01..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="bom_labor">Direct Labor Cost / Bag (৳)</label>
+                        <input type="number" step="0.01" id="bom_labor" name="bom_labor" class="form-control" value="45.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="bom_overhead">Factory Overhead / Bag (৳)</label>
+                        <input type="number" step="0.01" id="bom_overhead" name="bom_overhead" class="form-control" value="20.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="bom_smv">Estimated SMV (Minutes / Bag)</label>
+                        <input type="number" step="0.01" id="bom_smv" name="bom_smv" class="form-control" value="18.50">
+                    </div>
+                </div>
+
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Materials Required Per 1 Bag</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addBomLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Material Component
+                        </button>
+                    </div>
+                    <div id="bomLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+                    <label class="form-label" for="bom_notes">Cutting &amp; Sewing Consumption Notes</label>
+                    <textarea id="bom_notes" name="bom_notes" class="form-control" placeholder="Marker efficiency %, thread cone allowance, special instructions"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newBomModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save BOM Recipe</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: View BOM Recipe Details -->
+<div class="erp-modal-backdrop" id="viewBomModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="vbTitle"><i class="fa-solid fa-sitemap"></i> BOM Recipe</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewBomModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body" id="vbBody"></div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewBomModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const BOM_UNIT_OPTIONS = [
+        {% for u in units %}
+        {
+            id: "{{ u.id }}",
+            code: "{{ u.short_code|escapejs }}",
+            name: "{{ u.name|escapejs }}"
+        }{% if not forloop.last %},{% endif %}
+        {% endfor %}
+    ];
+
+    function buildUnitOptionsHtml() {
+        if (!BOM_UNIT_OPTIONS.length) {
+            return '<option value="">Default Unit</option>';
+        }
+        return BOM_UNIT_OPTIONS.map(function (u) {
+            const label = u.code ? `${u.code} (${u.name})` : u.name;
+            return `<option value="${u.id}" data-code="${u.code.toLowerCase()}" data-name="${u.name.toLowerCase()}">${label}</option>`;
+        }).join('');
+    }
+
+    function applyMaterialDefaultUnit(row, selectedItemEl) {
+        const unitSelect = row.querySelector('.bom-unit-select');
+        if (!unitSelect) return;
+
+        const rawUnitId = (selectedItemEl && selectedItemEl.dataset.unitId) || '';
+        const rawUnitCode = ((selectedItemEl && selectedItemEl.dataset.unitCode) || '').toLowerCase().trim();
+        const rawUnitName = ((selectedItemEl && selectedItemEl.dataset.unitName) || '').toLowerCase().trim();
+
+        let matchedValue = '';
+        if (rawUnitId && unitSelect.querySelector(`option[value="${rawUnitId}"]`)) {
+            matchedValue = rawUnitId;
+        } else {
+            for (const opt of unitSelect.options) {
+                const optCode = (opt.dataset.code || '').trim();
+                const optName = (opt.dataset.name || '').trim();
+                if ((rawUnitCode && optCode === rawUnitCode) || (rawUnitName && optName === rawUnitName)) {
+                    matchedValue = opt.value;
+                    break;
+                }
+            }
+        }
+
+        if (matchedValue) {
+            unitSelect.value = matchedValue;
+        }
+    }
+
+    function bindBomRowEvents(row) {
+        const dropdown = row.querySelector('.smart-dropdown');
+        if (!dropdown) return;
+
+        const menu = dropdown.querySelector('.smart-dropdown-menu');
+        const hiddenInput = dropdown.querySelector('.smart-dropdown-value');
+
+        menu.addEventListener('click', function (e) {
+            const itemEl = e.target.closest('.smart-dropdown-item');
+            if (itemEl) {
+                setTimeout(function () {
+                    applyMaterialDefaultUnit(row, itemEl);
+                }, 0);
+            }
+        });
+
+        hiddenInput.addEventListener('change', function () {
+            const val = hiddenInput.value;
+            if (!val) return;
+            const matchedItem = menu.querySelector(`.smart-dropdown-item[data-id="${val}"]`);
+            if (matchedItem) {
+                applyMaterialDefaultUnit(row, matchedItem);
+            }
+        });
+    }
+
+    function addBomLineRow() {
+        const container = document.getElementById('bomLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="bom-line-grid">
+                <div>
+                    <label class="form-label">Raw Material *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material' %}">
+                        <input type="hidden" name="bom_raw_material_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search fabric, zipper..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Unit *</label>
+                    <select name="bom_unit_id[]" class="form-control bom-unit-select">
+                        ${buildUnitOptionsHtml()}
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Qty / Bag *</label>
+                    <input type="number" step="0.0001" name="bom_qty_per_unit[]" class="form-control" value="1.0000" required>
+                </div>
+                <div>
+                    <label class="form-label">Wastage %</label>
+                    <input type="number" step="0.01" name="bom_wastage[]" class="form-control" value="3.00">
+                </div>
+                <div>
+                    <label class="form-label">Part / Placement</label>
+                    <input type="text" name="bom_placement[]" class="form-control" placeholder="e.g. Front Panel">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+        bindBomRowEvents(row);
+    }
+
+    function viewBomDetails(tplId, title) {
+        document.getElementById('vbTitle').innerHTML = '<i class="fa-solid fa-sitemap"></i> ' + title;
+        const tpl = document.getElementById(tplId);
+        document.getElementById('vbBody').innerHTML = tpl ? tpl.innerHTML : '';
+        openModal('viewBomModal');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        addBomLineRow();
+    });
+</script>
+{% endblock %}

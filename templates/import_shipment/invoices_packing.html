@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block title %}Commercial Invoices & Packing List | Export | BSK Bag ERP{% endblock %}
+{% block page_title %}Commercial Invoices &amp; Packing Lists{% endblock %}
+
+{% block app_menu %}
+    {% include "import_shipment/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Commercial Invoices &amp; Export Packing Lists</h2>
+        <p class="page-header-sub">Generate clean, professional export invoices with Incoterms, L/C reference, HS Codes, and carton-level Packing Lists.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'invoices' %}active{% endif %}"
+            data-tab-group="exp_tabs"
+            onclick="switchTab('exp_tabs', 'tab-invoices', this)">
+        <i class="fa-solid fa-file-invoice-dollar"></i> Commercial Invoices ({{ invoices.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'packing' %}active{% endif %}"
+            data-tab-group="exp_tabs"
+            onclick="switchTab('exp_tabs', 'tab-packing', this)">
+        <i class="fa-solid fa-boxes-stacked"></i> Export Packing Lists ({{ packing_lists.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Commercial Invoices -->
+<div id="tab-invoices" class="ui-tab-pane {% if active_ui_tab == 'invoices' %}active{% endif %}" data-tab-group="exp_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-file-invoice-dollar"></i> Commercial Invoices Directory</h3>
+            <div class="card-header-right">
+                <select id="invStatusFilter" class="filter-select" onchange="filterTableMulti('invoicesTable', 'invSearchInput', 'invStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="issued">Issued / Finalized</option>
+                    <option value="paid">Payment Received</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="invSearchInput" class="live-search-input" placeholder="Search INV ID, buyer, L/C..." oninput="filterTableMulti('invoicesTable', 'invSearchInput', 'invStatusFilter')">
+                </div>
+                <a href="?export=invoices" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+                <button type="button" class="btn btn-primary" onclick="openModal('newInvoiceModal')">
+                    <i class="fa-solid fa-plus"></i> Generate Invoice from Order
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="invoicesTable">
+                <thead>
+                    <tr>
+                        <th>Invoice No.</th>
+                        <th>Buyer &amp; Sales Order</th>
+                        <th>Trade Terms &amp; L/C</th>
+                        <th>Ports (POL &rarr; POD)</th>
+                        <th>Grand Total</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in invoices %}
+                    <tr data-filter="{{ inv.status|lower }}">
+                        <td>
+                            <span class="badge badge-info">{{ inv.reference_id }}</span>
+                            <div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ inv.invoice_date|date:"Y-m-d" }}</div>
+                        </td>
+                        <td>
+                            <strong>{{ inv.customer.name }}</strong>
+                            <div style="font-size:11px;color:var(--purple);">Order: {{ inv.sales_order.reference_id }}</div>
+                        </td>
+                        <td>
+                            <span class="badge badge-purple">{{ inv.incoterms }}</span>
+                            {% if inv.lc_contract_no %}<div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">L/C: {{ inv.lc_contract_no }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <div style="font-size:12px;">{{ inv.port_of_loading }}</div>
+                            <div style="font-size:11.5px;color:#0284C7;font-weight:600;">&rarr; {{ inv.port_of_discharge|default:"Destination Port" }}</div>
+                        </td>
+                        <td><strong>{{ inv.currency.symbol }}{{ inv.grand_total|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">{{ inv.currency.code }}</span></td>
+                        <td>
+                            {% if inv.status == 'PAID' %}<span class="badge badge-success">Payment Received</span>
+                            {% else %}<span class="badge badge-warning">{{ inv.get_status_display }}</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <a href="{% url 'import_shipment:invoice_print' inv.id %}" target="_blank" class="btn-icon btn-icon-view">
+                                    <i class="fa-solid fa-print"></i> Print Invoice
+                                </a>
+                                {% if inv.status != 'PAID' %}
+                                <form method="post" action="{% url 'import_shipment:invoices_packing' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="mark_paid">
+                                    <input type="hidden" name="inv_id" value="{{ inv.id }}">
+                                    <button type="submit" class="btn-icon btn-icon-restore">
+                                        <i class="fa-solid fa-circle-check"></i> Mark Paid
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No commercial invoices yet. Click "+ Generate Invoice from Order" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Export Packing Lists -->
+<div id="tab-packing" class="ui-tab-pane {% if active_ui_tab == 'packing' %}active{% endif %}" data-tab-group="exp_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-boxes-stacked"></i> Carton-Level Export Packing Lists</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search PKL ID, invoice, buyer..." oninput="liveFilterTable(this, 'pklTable')">
+                </div>
+                <a href="?export=packing_lists" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="pklTable">
+                <thead>
+                    <tr>
+                        <th>Packing List ID</th>
+                        <th>Commercial Invoice</th>
+                        <th>Buyer</th>
+                        <th>Cartons &amp; Qty</th>
+                        <th>Net / Gross Weight</th>
+                        <th>Volume (CBM)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in packing_lists %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ p.reference_id }}</span></td>
+                        <td><span class="badge badge-purple">{{ p.invoice.reference_id }}</span></td>
+                        <td><strong>{{ p.invoice.customer.name }}</strong></td>
+                        <td><strong>{{ p.total_cartons }} Cartons</strong> ({{ p.total_pieces|floatformat:0 }} pcs)</td>
+                        <td>{{ p.total_net_weight_kg|floatformat:2 }} kg / <strong>{{ p.total_gross_weight_kg|floatformat:2 }} kg</strong></td>
+                        <td>{{ p.total_cbm|floatformat:3 }} CBM</td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:26px;">No packing lists generated yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Generate Commercial Invoice from Sales Order -->
+<div class="erp-modal-backdrop" id="newInvoiceModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-invoice-dollar"></i> Generate Commercial Invoice</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newInvoiceModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'import_shipment:invoices_packing' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="create_invoice">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Select Buyer Sales Order *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'sales_order' %}">
+                            <input type="hidden" name="inv_so_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search SO-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_date">Invoice Date *</label>
+                        <input type="date" id="inv_date" name="inv_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_lc_no">Master L/C or Contract No.</label>
+                        <input type="text" id="inv_lc_no" name="inv_lc_no" class="form-control" placeholder="e.g. LC-DE-2026-9012">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_incoterms">Incoterms *</label>
+                        <select id="inv_incoterms" name="inv_incoterms" class="form-control">
+                            {% for code, label in incoterms_choices %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_pol">Port of Loading</label>
+                        <input type="text" id="inv_pol" name="inv_pol" class="form-control" value="Chattogram Port, Bangladesh">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_pod">Port of Discharge / Destination</label>
+                        <input type="text" id="inv_pod" name="inv_pod" class="form-control" placeholder="e.g. Hamburg Port, Germany">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_hs_code">HS Code (Bags &amp; Backpacks)</label>
+                        <input type="text" id="inv_hs_code" name="inv_hs_code" class="form-control" value="4202.92.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="inv_freight">Freight &amp; Insurance Charges</label>
+                        <input type="number" step="0.01" id="inv_freight" name="inv_freight" class="form-control" value="0.00">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="inv_notes">Bank &amp; Export Declaration Notes</label>
+                    <textarea id="inv_notes" name="inv_notes" class="form-control" placeholder="Advising bank SWIFT, beneficiary details, export declaration..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newInvoiceModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Generate Invoice &amp; Packing List</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,430 @@
+{% extends "base.html" %}
+
+{% block title %}Sales Orders & Delivery | Sales | BSK Bag ERP{% endblock %}
+{% block page_title %}Sales Orders &amp; Delivery Schedule{% endblock %}
+
+{% block app_menu %}
+    {% include "sales/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 920px; }
+    .erp-modal-body { overflow-x: hidden !important; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .so-line-grid {
+        display: grid;
+        grid-template-columns: 2.2fr 0.9fr 1fr 0.9fr 1.1fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 768px) {
+        .so-line-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Multi-Design Sales Orders &amp; Delivery Plans</h2>
+        <p class="page-header-sub">Manage confirmed buyer orders with locked design snapshots, sample gates, and partial delivery schedules.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'orders' %}active{% endif %}"
+            data-tab-group="so_tabs"
+            onclick="switchTab('so_tabs', 'tab-orders', this)">
+        <i class="fa-solid fa-bag-shopping"></i> Sales Orders ({{ orders.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'lines' %}active{% endif %}"
+            data-tab-group="so_tabs"
+            onclick="switchTab('so_tabs', 'tab-lines', this)">
+        <i class="fa-solid fa-layer-group"></i> Order Design Lines ({{ order_lines.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'delivery' %}active{% endif %}"
+            data-tab-group="so_tabs"
+            onclick="switchTab('so_tabs', 'tab-delivery', this)">
+        <i class="fa-solid fa-truck-fast"></i> Delivery Schedule ({{ delivery_plans.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Sales Orders List -->
+<div id="tab-orders" class="ui-tab-pane {% if active_ui_tab == 'orders' %}active{% endif %}" data-tab-group="so_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-bag-shopping"></i> Sales Orders Directory</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search SO ID, customer..." oninput="liveFilterTable(this, 'salesOrdersTable')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openModal('newOrderModal')">
+                    <i class="fa-solid fa-plus"></i> New Sales Order
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="salesOrdersTable">
+                <thead>
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Order / Delivery Date</th>
+                        <th>Bag Designs</th>
+                        <th>Grand Total</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in orders %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ o.reference_id }}</span></td>
+                        <td>
+                            <strong>{{ o.customer.name }}</strong>
+                            {% if o.shipping_destination %}<div style="font-size:11px;color:var(--secondary-text);">{{ o.shipping_destination }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <div>Order: {{ o.order_date|date:"Y-m-d" }}</div>
+                            {% if o.expected_delivery_date %}<div style="font-size:11px;color:var(--secondary-text);">Due: {{ o.expected_delivery_date|date:"Y-m-d" }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ o.lines.count }} Design(s)</strong>
+                            <div style="font-size:11px;color:var(--secondary-text);">
+                                {% for l in o.lines.all %}{{ l.design_version.version_code }} ({{ l.quantity|floatformat:0 }}){% if not forloop.last %}, {% endif %}{% endfor %}
+                            </div>
+                        </td>
+                        <td><strong>{{ o.currency.symbol }}{{ o.grand_total|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">{{ o.currency.code }}</span></td>
+                        <td>
+                            {% if o.status == 'CONFIRMED' or o.status == 'COMPLETED' %}<span class="badge badge-success">{{ o.get_status_display }}</span>
+                            {% elif o.status == 'DRAFT' %}<span class="badge badge-warning">Draft</span>
+                            {% else %}<span class="badge badge-info">{{ o.get_status_display }}</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if o.status == 'DRAFT' %}
+                                <form method="post" action="{% url 'sales:sales_orders_delivery' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="confirm_order">
+                                    <input type="hidden" name="order_id" value="{{ o.id }}">
+                                    <button type="submit" class="btn-icon btn-icon-restore">
+                                        <i class="fa-solid fa-check-double"></i> Confirm Order
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="badge badge-purple"><i class="fa-solid fa-lock" style="margin-right:4px;"></i> Spec Locked</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No sales orders yet. Click "+ New Sales Order" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Order Design Lines & Sample Gate -->
+<div id="tab-lines" class="ui-tab-pane {% if active_ui_tab == 'lines' %}active{% endif %}" data-tab-group="so_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-layer-group"></i> Order Design Lines &amp; Sample Approval Status</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search SO, design, customer..." oninput="liveFilterTable(this, 'soLinesTable')">
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="soLinesTable">
+                <thead>
+                    <tr>
+                        <th>Sales Order</th>
+                        <th>Customer</th>
+                        <th>Design Version</th>
+                        <th>Qty</th>
+                        <th>Sample Gate</th>
+                        <th>Line Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in order_lines %}
+                    <tr>
+                        <td><span class="badge badge-info">{{ l.sales_order.reference_id }}</span></td>
+                        <td>{{ l.sales_order.customer.name }}</td>
+                        <td><strong>{{ l.design_version.version_code }}</strong> &mdash; {{ l.product.name }}</td>
+                        <td><strong>{{ l.quantity|floatformat:0 }}</strong> pcs</td>
+                        <td>
+                            {% if l.sample_approval_status == 'APPROVED' %}<span class="badge badge-success">Approved</span>
+                            {% elif l.sample_approval_status == 'NOT_REQUIRED' %}<span class="badge badge-purple">Not Required</span>
+                            {% elif l.sample_approval_status == 'REJECTED' %}<span class="badge badge-danger">Rejected</span>
+                            {% else %}<span class="badge badge-warning">Pending Approval</span>{% endif %}
+                        </td>
+                        <td><span class="badge badge-info">{{ l.get_line_status_display }}</span></td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                {% if l.require_sample_approval and l.sample_approval_status == 'PENDING' %}
+                                <form method="post" action="{% url 'sales:sales_orders_delivery' %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="form_type" value="create_line_sample">
+                                    <input type="hidden" name="so_line_id" value="{{ l.id }}">
+                                    <button type="submit" class="btn-icon btn-icon-edit">
+                                        <i class="fa-solid fa-vial"></i> Request Sample
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="openDeliveryPlanModal('{{ l.id }}', '{{ l.sales_order.reference_id|escapejs }} - {{ l.design_version.version_code|escapejs }}')">
+                                    <i class="fa-solid fa-calendar-plus"></i> + Schedule
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No order lines found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 3: Delivery Schedule -->
+<div id="tab-delivery" class="ui-tab-pane {% if active_ui_tab == 'delivery' %}active{% endif %}" data-tab-group="so_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-truck-fast"></i> Planned Delivery Schedule</h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search order, customer..." oninput="liveFilterTable(this, 'deliveryPlanTable')">
+                </div>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="deliveryPlanTable">
+                <thead>
+                    <tr>
+                        <th>Planned Date</th>
+                        <th>Sales Order</th>
+                        <th>Customer</th>
+                        <th>Bag Design</th>
+                        <th>Planned Qty</th>
+                        <th>Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for dp in delivery_plans %}
+                    <tr>
+                        <td><strong>{{ dp.planned_date|date:"Y-m-d" }}</strong></td>
+                        <td><span class="badge badge-info">{{ dp.sales_order.reference_id }}</span></td>
+                        <td>{{ dp.sales_order.customer.name }}</td>
+                        <td>{{ dp.sales_order_line.design_version.version_code }}</td>
+                        <td><span class="badge badge-success">{{ dp.planned_quantity|floatformat:0 }} pcs</span></td>
+                        <td>{{ dp.notes|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:26px;">No delivery schedules added yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Create Multi-Design Sales Order -->
+<div class="erp-modal-backdrop" id="newOrderModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-bag-shopping"></i> Create Multi-Design Sales Order</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newOrderModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:sales_orders_delivery' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_sales_order">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Customer *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'customer' %}">
+                            <input type="hidden" name="customer_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search customer..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Order Currency *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search currency..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="order_date">Order Date *</label>
+                        <input type="date" id="order_date" name="order_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="expected_delivery_date">Expected Delivery Date</label>
+                        <input type="date" id="expected_delivery_date" name="expected_delivery_date" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="payment_terms">Payment Terms</label>
+                        <input type="text" id="payment_terms" name="payment_terms" class="form-control" placeholder="e.g. L/C at Sight, 30% Advance">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shipping_destination">Shipping Port / Destination</label>
+                        <input type="text" id="shipping_destination" name="shipping_destination" class="form-control" placeholder="e.g. Hamburg Port, Germany">
+                    </div>
+                </div>
+
+                <!-- Dynamic Multi-Design Lines -->
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Bag Designs in This Order</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addSoLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Another Bag Design
+                        </button>
+                    </div>
+                    <div id="soLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;">
+                    <label class="form-label" for="so_notes">Order &amp; Export Instructions</label>
+                    <textarea id="so_notes" name="notes" class="form-control" placeholder="Carton marking, inspection requirements, special notes"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newOrderModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Sales Order</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add Delivery Schedule -->
+<div class="erp-modal-backdrop" id="deliveryPlanModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-calendar-plus"></i> Schedule Delivery</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('deliveryPlanModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:sales_orders_delivery' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_delivery_plan">
+            <input type="hidden" name="dp_line_id" id="dp_line_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Order Design Line</label>
+                    <input type="text" id="dp_line_display" class="form-control" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="planned_date">Planned Delivery Date *</label>
+                    <input type="date" id="planned_date" name="planned_date" class="form-control" value="{{ today_str }}" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="planned_quantity">Planned Quantity (pcs) *</label>
+                    <input type="number" step="1" id="planned_quantity" name="planned_quantity" class="form-control" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="dp_notes">Shipment / Batch Note</label>
+                    <input type="text" id="dp_notes" name="dp_notes" class="form-control" placeholder="e.g. Lot 1 Air Shipment">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('deliveryPlanModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function addSoLineRow() {
+        const container = document.getElementById('soLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="so-line-grid">
+                <div>
+                    <label class="form-label">Bag Design Version *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'design_version' %}">
+                        <input type="hidden" name="line_version_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search DSG-XXXXX-V01..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Qty (pcs) *</label>
+                    <input type="number" step="1" name="line_quantity[]" class="form-control" value="1000" min="1" required>
+                </div>
+                <div>
+                    <label class="form-label">Unit Price *</label>
+                    <input type="number" step="0.01" name="line_unit_price[]" class="form-control" value="0.00" required>
+                </div>
+                <div>
+                    <label class="form-label">Color</label>
+                    <input type="text" name="line_color[]" class="form-control" placeholder="Navy">
+                </div>
+                <div>
+                    <label class="form-label">Sample Gate</label>
+                    <select name="line_require_sample[]" class="form-control">
+                        <option value="YES">Required</option>
+                        <option value="NO">Not Required</option>
+                    </select>
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+    }
+
+    function openDeliveryPlanModal(lineId, label) {
+        document.getElementById('dp_line_id').value = lineId;
+        document.getElementById('dp_line_display').value = label;
+        openModal('deliveryPlanModal');
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        addSoLineRow();
+    });
+</script>
+{% endblock %}

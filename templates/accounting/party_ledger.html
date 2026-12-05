@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Party Ledger | Accounting | BSK Bag ERP{% endblock %}
+{% block page_title %}Party Ledger (Suppliers &amp; Buyers){% endblock %}
+
+{% block app_menu %}
+    {% include "accounting/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .party-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 960px) { .party-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Party Ledger</h2>
+        <p class="page-header-sub">Track Supplier/Vendor payables and Buyer/Customer sales billing balances.</p>
+    </div>
+</div>
+
+{% include "accounting/_filter_bar.html" with export_tab="party_ledger" %}
+
+<div class="party-grid">
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-truck-field"></i> Supplier / Vendor Ledger</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Supplier</th><th>Purchased</th><th>Paid</th><th>Due</th></tr></thead>
+                <tbody>
+                    {% for sup in suppliers %}
+                    <tr>
+                        <td><strong>{{ sup.name }}</strong><div style="font-size:11px;color:var(--secondary-text);">{{ sup.phone|default:"-" }}</div></td>
+                        <td>৳{{ sup.purchased|floatformat:2 }}</td>
+                        <td style="color:#059669; font-weight:700;">৳{{ sup.paid|floatformat:2 }}</td>
+                        <td><span class="badge {% if sup.due > 0 %}badge-danger{% else %}badge-success{% endif %}">{% if sup.due > 0 %}Due: ৳{{ sup.due|floatformat:2 }}{% else %}Settled{% endif %}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:24px;">No suppliers found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom:0;">
+        <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-users"></i> Buyer / Customer Ledger</h3></div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead><tr><th>Buyer Name</th><th>Contact</th><th>Total Billed</th></tr></thead>
+                <tbody>
+                    {% for bp in buyer_party_list %}
+                    <tr>
+                        <td><strong>{{ bp.name }}</strong></td>
+                        <td>{{ bp.phone|default:"-" }}</td>
+                        <td style="color:#059669; font-weight:800;">৳{{ bp.total_billed|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" style="text-align:center;color:var(--secondary-text);padding:24px;">No buyers found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

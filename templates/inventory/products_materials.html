@@ -1,0 +1,760 @@
+{% extends "base.html" %}
+
+{% block title %}Products & Raw Materials | Inventory | BSK Bag ERP{% endblock %}
+{% block page_title %}Products &amp; Raw Materials{% endblock %}
+
+{% block app_menu %}
+    {% include "inventory/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+
+    .drop-zone {
+        border: 2px dashed #CBD5E1;
+        border-radius: 10px;
+        padding: 18px 16px;
+        text-align: center;
+        background-color: #F8FAFC;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background-color: #EFF6FF; }
+    .drop-zone-icon {
+        width: 42px; height: 42px; border-radius: 10px;
+        background-color: #E0E7FF; color: var(--primary);
+        display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .drop-zone-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .drop-zone-sub { font-size: 11.5px; color: var(--secondary-text); }
+    .drop-zone-preview {
+        display: none; margin-top: 8px; max-height: 120px; max-width: 100%;
+        border-radius: 8px; border: 1px solid var(--border); object-fit: cover;
+    }
+    .drop-zone-preview.has-img { display: block; }
+
+    .view-img-box { text-align: center; margin-bottom: 14px; display: none; }
+    .view-img-box.has-img { display: block; }
+    .view-img-box img { max-height: 170px; max-width: 100%; border-radius: 10px; border: 1px solid var(--border); object-fit: cover; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Products &amp; Raw Materials</h2>
+        <p class="page-header-sub">Manage finished bag catalog and factory raw materials with images, filters, and Excel (.xlsx) import/export.</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'products' %}active{% endif %}"
+            data-tab-group="pm_tabs"
+            onclick="switchTab('pm_tabs', 'tab-products', this)">
+        <i class="fa-solid fa-bag-shopping"></i> Finished Products ({{ products.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'raw_materials' %}active{% endif %}"
+            data-tab-group="pm_tabs"
+            onclick="switchTab('pm_tabs', 'tab-raw-materials', this)">
+        <i class="fa-solid fa-layer-group"></i> Raw Materials ({{ raw_materials.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Finished Products List -->
+<div id="tab-products" class="ui-tab-pane {% if active_ui_tab == 'products' %}active{% endif %}" data-tab-group="pm_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-bag-shopping"></i> Finished Bag Products</h3>
+            <div class="card-header-right">
+                <select id="prodStatusFilter" class="filter-select" onchange="filterTableMulti('productsTable', 'prodSearchInput', 'prodStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="prodSearchInput" class="live-search-input" placeholder="Search products, ID, code..." oninput="filterTableMulti('productsTable', 'prodSearchInput', 'prodStatusFilter')">
+                </div>
+                <a href="?export=products" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                    title: 'Import Finished Products (.xlsx)',
+                    actionUrl: '{% url "inventory:products_materials" %}',
+                    formType: 'import_products',
+                    templateUrl: '?export=products_template'
+                })">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openAddProductModal()">
+                    <i class="fa-solid fa-plus"></i> Add Product
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="productsTable">
+                <thead>
+                    <tr>
+                        <th>Image</th>
+                        <th>Ref ID / Code</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Std. Cost</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in products %}
+                    <tr class="clickable-row" data-filter="{% if p.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td>
+                            {% if p.image %}
+                                <img src="{{ p.image.url }}" alt="{{ p.name }}" class="item-thumb">
+                            {% else %}
+                                <span class="item-thumb-placeholder"><i class="fa-solid fa-bag-shopping"></i></span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-info">{{ p.reference_id }}</span>
+                            {% if p.external_code %}<div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ p.external_code }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ p.name }}</strong>
+                            {% if p.color %}<div style="font-size:11.5px;color:var(--secondary-text);">Color: {{ p.color }}</div>{% endif %}
+                        </td>
+                        <td>{{ p.category.name }}</td>
+                        <td>{{ p.internal_location.warehouse.reference_id }} / {{ p.internal_location.code }}</td>
+                        <td><strong>৳{{ p.standard_cost|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">/ {{ p.unit.short_code }}</span></td>
+                        <td>
+                            {% if p.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewItem({
+                                        ref: '{{ p.reference_id|escapejs }}',
+                                        extCode: '{{ p.external_code|escapejs }}',
+                                        name: '{{ p.name|escapejs }}',
+                                        type: 'Finished Product',
+                                        cat: '{{ p.category.name|escapejs }}',
+                                        loc: '{{ p.internal_location|escapejs }}',
+                                        unit: '{{ p.unit|escapejs }}',
+                                        color: '{{ p.color|escapejs }}',
+                                        spec: '-',
+                                        cost: '৳{{ p.standard_cost|floatformat:2 }}',
+                                        reorder: '{{ p.reorder_level }}',
+                                        desc: '{{ p.description|escapejs }}',
+                                        status: '{% if p.is_active %}Active{% else %}Archived{% endif %}',
+                                        imgUrl: '{% if p.image %}{{ p.image.url|escapejs }}{% endif %}'
+                                    })">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditProductModal({
+                                        id: '{{ p.id }}',
+                                        ref: '{{ p.reference_id|escapejs }}',
+                                        extCode: '{{ p.external_code|escapejs }}',
+                                        name: '{{ p.name|escapejs }}',
+                                        color: '{{ p.color|escapejs }}',
+                                        catId: '{{ p.category.id }}',
+                                        catName: '{{ p.category.name|escapejs }}',
+                                        locId: '{{ p.internal_location.id }}',
+                                        locName: '{{ p.internal_location|escapejs }}',
+                                        unitId: '{{ p.unit.id }}',
+                                        unitName: '{{ p.unit|escapejs }}',
+                                        cost: '{{ p.standard_cost }}',
+                                        reorder: '{{ p.reorder_level }}',
+                                        desc: '{{ p.description|escapejs }}',
+                                        imgUrl: '{% if p.image %}{{ p.image.url|escapejs }}{% endif %}'
+                                    })">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if p.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Product?',
+                                        message: 'Are you sure you want to archive {{ p.reference_id|escapejs }} ({{ p.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:products_materials" %}',
+                                        formType: 'archive_product',
+                                        idField: 'prod_id',
+                                        idValue: '{{ p.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Product?',
+                                        message: 'Are you sure you want to unarchive {{ p.reference_id|escapejs }} ({{ p.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:products_materials" %}',
+                                        formType: 'unarchive_product',
+                                        idField: 'prod_id',
+                                        idValue: '{{ p.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;">No finished products yet. Click "+ Add Product" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Raw Materials List -->
+<div id="tab-raw-materials" class="ui-tab-pane {% if active_ui_tab == 'raw_materials' %}active{% endif %}" data-tab-group="pm_tabs">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-layer-group"></i> Raw Materials</h3>
+            <div class="card-header-right">
+                <select id="rawStatusFilter" class="filter-select" onchange="filterTableMulti('rawMaterialsTable', 'rawSearchInput', 'rawStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="rawSearchInput" class="live-search-input" placeholder="Search fabric, zipper, ID, code..." oninput="filterTableMulti('rawMaterialsTable', 'rawSearchInput', 'rawStatusFilter')">
+                </div>
+                <a href="?export=raw_materials" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export
+                </a>
+                <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                    title: 'Import Raw Materials (.xlsx)',
+                    actionUrl: '{% url "inventory:products_materials" %}',
+                    formType: 'import_raw_materials',
+                    templateUrl: '?export=raw_materials_template'
+                })">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <button type="button" class="btn btn-primary" onclick="openAddRawModal()">
+                    <i class="fa-solid fa-plus"></i> Add Raw Material
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="rawMaterialsTable">
+                <thead>
+                    <tr>
+                        <th>Image</th>
+                        <th>Ref ID / Code</th>
+                        <th>Material Name &amp; Spec</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Unit Cost</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in raw_materials %}
+                    <tr class="clickable-row" data-filter="{% if r.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td>
+                            {% if r.image %}
+                                <img src="{{ r.image.url }}" alt="{{ r.name }}" class="item-thumb">
+                            {% else %}
+                                <span class="item-thumb-placeholder"><i class="fa-solid fa-layer-group"></i></span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-warning">{{ r.reference_id }}</span>
+                            {% if r.external_code %}<div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ r.external_code }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ r.name }}</strong>
+                            <div style="font-size:11.5px;color:var(--secondary-text);">
+                                {% if r.specification %}{{ r.specification }}{% endif %}{% if r.color %} &bull; {{ r.color }}{% endif %}
+                            </div>
+                        </td>
+                        <td>{{ r.category.name }}</td>
+                        <td>{{ r.internal_location.warehouse.reference_id }} / {{ r.internal_location.code }}</td>
+                        <td><strong>৳{{ r.unit_cost|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">/ {{ r.unit.short_code }}</span></td>
+                        <td>
+                            {% if r.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewItem({
+                                        ref: '{{ r.reference_id|escapejs }}',
+                                        extCode: '{{ r.external_code|escapejs }}',
+                                        name: '{{ r.name|escapejs }}',
+                                        type: 'Raw Material',
+                                        cat: '{{ r.category.name|escapejs }}',
+                                        loc: '{{ r.internal_location|escapejs }}',
+                                        unit: '{{ r.unit|escapejs }}',
+                                        color: '{{ r.color|escapejs }}',
+                                        spec: '{{ r.specification|escapejs }}',
+                                        cost: '৳{{ r.unit_cost|floatformat:2 }}',
+                                        reorder: '{{ r.reorder_level }}',
+                                        desc: '{{ r.description|escapejs }}',
+                                        status: '{% if r.is_active %}Active{% else %}Archived{% endif %}',
+                                        imgUrl: '{% if r.image %}{{ r.image.url|escapejs }}{% endif %}'
+                                    })">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditRawModal({
+                                        id: '{{ r.id }}',
+                                        ref: '{{ r.reference_id|escapejs }}',
+                                        extCode: '{{ r.external_code|escapejs }}',
+                                        name: '{{ r.name|escapejs }}',
+                                        color: '{{ r.color|escapejs }}',
+                                        spec: '{{ r.specification|escapejs }}',
+                                        catId: '{{ r.category.id }}',
+                                        catName: '{{ r.category.name|escapejs }}',
+                                        locId: '{{ r.internal_location.id }}',
+                                        locName: '{{ r.internal_location|escapejs }}',
+                                        unitId: '{{ r.unit.id }}',
+                                        unitName: '{{ r.unit|escapejs }}',
+                                        cost: '{{ r.unit_cost }}',
+                                        reorder: '{{ r.reorder_level }}',
+                                        desc: '{{ r.description|escapejs }}',
+                                        imgUrl: '{% if r.image %}{{ r.image.url|escapejs }}{% endif %}'
+                                    })">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if r.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Raw Material?',
+                                        message: 'Are you sure you want to archive {{ r.reference_id|escapejs }} ({{ r.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:products_materials" %}',
+                                        formType: 'archive_raw_material',
+                                        idField: 'raw_id',
+                                        idValue: '{{ r.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Raw Material?',
+                                        message: 'Are you sure you want to unarchive {{ r.reference_id|escapejs }} ({{ r.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:products_materials" %}',
+                                        formType: 'unarchive_raw_material',
+                                        idField: 'raw_id',
+                                        idValue: '{{ r.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;">No raw materials yet. Click "+ Add Raw Material" to create one.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit Product -->
+<div class="erp-modal-backdrop" id="productModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="productModalTitle"><i class="fa-solid fa-bag-shopping"></i> Add Finished Product</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('productModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:products_materials' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="prod_form_type" value="add_product">
+            <input type="hidden" name="prod_id" id="prod_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Product Image</label>
+                    <div class="drop-zone" id="prodDropZone" onclick="document.getElementById('prod_image').click()">
+                        <input type="file" id="prod_image" name="prod_image" accept=".jpg,.jpeg,.png,.webp" style="display:none;" onchange="previewDropZone(this, 'prodPreview')">
+                        <div class="drop-zone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                        <div class="drop-zone-title">Drag &amp; drop product photo here, or click to browse</div>
+                        <div class="drop-zone-sub">Supports JPG, PNG, WEBP (Max 5 MB)</div>
+                        <img id="prodPreview" class="drop-zone-preview" alt="Preview">
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Reference ID</label>
+                        <input type="text" id="prod_ref_display" class="form-control" value="Auto-Generated (PRD-XXXXX)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="prod_external_code">Buyer / SKU Code</label>
+                        <input type="text" id="prod_external_code" name="prod_external_code" class="form-control" placeholder="e.g. SKU-SB-2026">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="prod_name">Product Name *</label>
+                        <input type="text" id="prod_name" name="prod_name" class="form-control" placeholder="e.g. Executive Laptop Backpack" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="prod_color">Primary Color</label>
+                        <input type="text" id="prod_color" name="prod_color" class="form-control" placeholder="e.g. Navy Blue, Black">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Product Category *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'product_category' %}">
+                            <input type="hidden" name="prod_category_id" id="prod_category_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="prod_category_display" class="form-control smart-dropdown-search" placeholder="Search product category..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Internal Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="prod_location_id" id="prod_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="prod_location_display" class="form-control smart-dropdown-search" placeholder="Search rack / location..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Unit of Measure *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'unit' %}">
+                            <input type="hidden" name="prod_unit_id" id="prod_unit_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="prod_unit_display" class="form-control smart-dropdown-search" placeholder="Search unit..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="prod_cost">Standard Cost (৳)</label>
+                        <input type="number" step="0.01" id="prod_cost" name="prod_cost" class="form-control" value="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="prod_reorder">Low Stock Alert Level</label>
+                        <input type="number" step="0.001" id="prod_reorder" name="prod_reorder" class="form-control" value="0">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="prod_description">Description</label>
+                    <textarea id="prod_description" name="prod_description" class="form-control" placeholder="General bag type notes"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('productModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add / Edit Raw Material -->
+<div class="erp-modal-backdrop" id="rawModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="rawModalTitle"><i class="fa-solid fa-layer-group"></i> Add Raw Material</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('rawModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:products_materials' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="raw_form_type" value="add_raw_material">
+            <input type="hidden" name="raw_id" id="raw_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Material Swatch / Photo</label>
+                    <div class="drop-zone" id="rawDropZone" onclick="document.getElementById('raw_image').click()">
+                        <input type="file" id="raw_image" name="raw_image" accept=".jpg,.jpeg,.png,.webp" style="display:none;" onchange="previewDropZone(this, 'rawPreview')">
+                        <div class="drop-zone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                        <div class="drop-zone-title">Drag &amp; drop fabric/accessory photo here, or click to browse</div>
+                        <div class="drop-zone-sub">Supports JPG, PNG, WEBP (Max 5 MB)</div>
+                        <img id="rawPreview" class="drop-zone-preview" alt="Preview">
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Reference ID</label>
+                        <input type="text" id="raw_ref_display" class="form-control" value="Auto-Generated (RAW-XXXXX)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_external_code">CP Code</label>
+                        <input type="text" id="raw_external_code" name="raw_external_code" class="form-control" placeholder="e.g. FAB-1680D-BLK">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_name">Raw Material Name *</label>
+                        <input type="text" id="raw_name" name="raw_name" class="form-control" placeholder="e.g. 1680D Ballistic Nylon Fabric" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_specification">Specification (GSM / Width / Size)</label>
+                        <input type="text" id="raw_specification" name="raw_specification" class="form-control" placeholder="e.g. 58 inch, Waterproof PU">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_color">Color / Shade</label>
+                        <input type="text" id="raw_color" name="raw_color" class="form-control" placeholder="e.g. Jet Black, Charcoal">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Raw Material Category *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'raw_material_category' %}">
+                            <input type="hidden" name="raw_category_id" id="raw_category_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="raw_category_display" class="form-control smart-dropdown-search" placeholder="Search fabric, zipper..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Internal Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="raw_location_id" id="raw_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="raw_location_display" class="form-control smart-dropdown-search" placeholder="Search rack / location..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Unit of Measure *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'unit' %}">
+                            <input type="hidden" name="raw_unit_id" id="raw_unit_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="raw_unit_display" class="form-control smart-dropdown-search" placeholder="Search unit..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_cost">Unit Cost (৳)</label>
+                        <input type="number" step="0.01" id="raw_cost" name="raw_cost" class="form-control" value="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="raw_reorder">Low Stock Alert Level</label>
+                        <input type="number" step="0.001" id="raw_reorder" name="raw_reorder" class="form-control" value="10">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="raw_description">Additional Notes</label>
+                    <textarea id="raw_description" name="raw_description" class="form-control" placeholder="Grade, supplier notes, storage instructions"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('rawModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Raw Material</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: View Item Details -->
+<div class="erp-modal-backdrop" id="viewItemModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-circle-info"></i> Item Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewItemModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-img-box" id="v_img_box">
+                <img id="v_img" src="" alt="Item Photo">
+            </div>
+            <div class="view-detail-grid">
+                <div class="view-detail-item"><div class="view-detail-label">Reference ID</div><div class="view-detail-value" id="v_ref"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">External / SKU Code</div><div class="view-detail-value" id="v_ext"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Name</div><div class="view-detail-value" id="v_name"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Category</div><div class="view-detail-value" id="v_cat"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Color</div><div class="view-detail-value" id="v_color"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Specification</div><div class="view-detail-value" id="v_spec"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Internal Location</div><div class="view-detail-value" id="v_loc"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Unit &amp; Cost</div><div class="view-detail-value" id="v_cost"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Reorder Level</div><div class="view-detail-value" id="v_reorder"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Status</div><div class="view-detail-value" id="v_status"></div></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Description / Notes</div>
+                <div class="view-detail-value" id="v_desc" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewItemModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function setupDropZone(zoneId, inputId, previewId) {
+        const zone = document.getElementById(zoneId);
+        const input = document.getElementById(inputId);
+        if (!zone || !input) return;
+
+        ['dragenter', 'dragover'].forEach(evt => {
+            zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.add('drag-over'); });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+            zone.addEventListener(evt, function (e) { e.preventDefault(); zone.classList.remove('drag-over'); });
+        });
+        zone.addEventListener('drop', function (e) {
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                input.files = files;
+                previewDropZone(input, previewId);
+            }
+        });
+    }
+
+    function previewDropZone(input, previewId) {
+        const preview = document.getElementById(previewId);
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function (e) { preview.src = e.target.result; preview.classList.add('has-img'); };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    function resetPreview(previewId, imgUrl) {
+        const preview = document.getElementById(previewId);
+        if (imgUrl) { preview.src = imgUrl; preview.classList.add('has-img'); }
+        else { preview.src = ''; preview.classList.remove('has-img'); }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        setupDropZone('prodDropZone', 'prod_image', 'prodPreview');
+        setupDropZone('rawDropZone', 'raw_image', 'rawPreview');
+    });
+
+    function openAddProductModal() {
+        document.getElementById('productModalTitle').innerHTML = '<i class="fa-solid fa-bag-shopping"></i> Add Finished Product';
+        document.getElementById('prod_form_type').value = 'add_product';
+        document.getElementById('prod_id').value = '';
+        document.getElementById('prod_ref_display').value = 'Auto-Generated (PRD-XXXXX)';
+        document.getElementById('prod_external_code').value = '';
+        document.getElementById('prod_name').value = '';
+        document.getElementById('prod_color').value = '';
+        document.getElementById('prod_category_id').value = '';
+        document.getElementById('prod_category_display').value = '';
+        document.getElementById('prod_location_id').value = '';
+        document.getElementById('prod_location_display').value = '';
+        document.getElementById('prod_unit_id').value = '';
+        document.getElementById('prod_unit_display').value = '';
+        document.getElementById('prod_cost').value = '0.00';
+        document.getElementById('prod_reorder').value = '0';
+        document.getElementById('prod_description').value = '';
+        document.getElementById('prod_image').value = '';
+        resetPreview('prodPreview', '');
+        openModal('productModal');
+    }
+
+    function openEditProductModal(d) {
+        document.getElementById('productModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Product (' + d.ref + ')';
+        document.getElementById('prod_form_type').value = 'edit_product';
+        document.getElementById('prod_id').value = d.id;
+        document.getElementById('prod_ref_display').value = d.ref;
+        document.getElementById('prod_external_code').value = d.extCode;
+        document.getElementById('prod_name').value = d.name;
+        document.getElementById('prod_color').value = d.color;
+        document.getElementById('prod_category_id').value = d.catId;
+        document.getElementById('prod_category_display').value = d.catName;
+        document.getElementById('prod_location_id').value = d.locId;
+        document.getElementById('prod_location_display').value = d.locName;
+        document.getElementById('prod_unit_id').value = d.unitId;
+        document.getElementById('prod_unit_display').value = d.unitName;
+        document.getElementById('prod_cost').value = d.cost;
+        document.getElementById('prod_reorder').value = d.reorder;
+        document.getElementById('prod_description').value = d.desc;
+        document.getElementById('prod_image').value = '';
+        resetPreview('prodPreview', d.imgUrl);
+        openModal('productModal');
+    }
+
+    function openAddRawModal() {
+        document.getElementById('rawModalTitle').innerHTML = '<i class="fa-solid fa-layer-group"></i> Add Raw Material';
+        document.getElementById('raw_form_type').value = 'add_raw_material';
+        document.getElementById('raw_id').value = '';
+        document.getElementById('raw_ref_display').value = 'Auto-Generated (RAW-XXXXX)';
+        document.getElementById('raw_external_code').value = '';
+        document.getElementById('raw_name').value = '';
+        document.getElementById('raw_specification').value = '';
+        document.getElementById('raw_color').value = '';
+        document.getElementById('raw_category_id').value = '';
+        document.getElementById('raw_category_display').value = '';
+        document.getElementById('raw_location_id').value = '';
+        document.getElementById('raw_location_display').value = '';
+        document.getElementById('raw_unit_id').value = '';
+        document.getElementById('raw_unit_display').value = '';
+        document.getElementById('raw_cost').value = '0.00';
+        document.getElementById('raw_reorder').value = '10';
+        document.getElementById('raw_description').value = '';
+        document.getElementById('raw_image').value = '';
+        resetPreview('rawPreview', '');
+        openModal('rawModal');
+    }
+
+    function openEditRawModal(d) {
+        document.getElementById('rawModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Raw Material (' + d.ref + ')';
+        document.getElementById('raw_form_type').value = 'edit_raw_material';
+        document.getElementById('raw_id').value = d.id;
+        document.getElementById('raw_ref_display').value = d.ref;
+        document.getElementById('raw_external_code').value = d.extCode;
+        document.getElementById('raw_name').value = d.name;
+        document.getElementById('raw_specification').value = d.spec;
+        document.getElementById('raw_color').value = d.color;
+        document.getElementById('raw_category_id').value = d.catId;
+        document.getElementById('raw_category_display').value = d.catName;
+        document.getElementById('raw_location_id').value = d.locId;
+        document.getElementById('raw_location_display').value = d.locName;
+        document.getElementById('raw_unit_id').value = d.unitId;
+        document.getElementById('raw_unit_display').value = d.unitName;
+        document.getElementById('raw_cost').value = d.cost;
+        document.getElementById('raw_reorder').value = d.reorder;
+        document.getElementById('raw_description').value = d.desc;
+        document.getElementById('raw_image').value = '';
+        resetPreview('rawPreview', d.imgUrl);
+        openModal('rawModal');
+    }
+
+    function viewItem(d) {
+        document.getElementById('v_ref').textContent = d.ref;
+        document.getElementById('v_ext').textContent = d.extCode || '-';
+        document.getElementById('v_name').textContent = d.name;
+        document.getElementById('v_cat').textContent = d.cat;
+        document.getElementById('v_color').textContent = d.color || '-';
+        document.getElementById('v_spec').textContent = d.spec || '-';
+        document.getElementById('v_loc').textContent = d.loc;
+        document.getElementById('v_cost').textContent = d.cost + ' (' + d.unit + ')';
+        document.getElementById('v_reorder').textContent = d.reorder;
+        document.getElementById('v_status').textContent = d.status;
+        document.getElementById('v_desc').textContent = d.desc || 'No description provided.';
+
+        const imgBox = document.getElementById('v_img_box');
+        const imgEl = document.getElementById('v_img');
+        if (d.imgUrl) { imgEl.src = d.imgUrl; imgBox.classList.add('has-img'); }
+        else { imgEl.src = ''; imgBox.classList.remove('has-img'); }
+        openModal('viewItemModal');
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Quotations | Sales | BSK Bag ERP{% endblock %}
+{% block page_title %}Customer Quotations{% endblock %}
+
+{% block app_menu %}
+    {% include "sales/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 860px; }
+    .erp-modal-body { overflow-x: hidden !important; }
+    .line-items-box {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        background-color: #F8FAFC;
+        margin-top: 10px;
+    }
+    .line-row-card {
+        background-color: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+    }
+    .line-row-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1fr 1fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    @media (max-width: 768px) {
+        .line-row-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Multi-Design Bag Quotations</h2>
+        <p class="page-header-sub">Create price proposals with multiple bag designs and convert accepted quotes into Sales Orders in one click.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-file-lines"></i> Quotations List ({{ quotations.count }})</h3>
+        <div class="card-header-right">
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" class="live-search-input" placeholder="Search QTN ID, customer..." oninput="liveFilterTable(this, 'quotationsTable')">
+            </div>
+            <button type="button" class="btn btn-primary" onclick="openModal('newQuotationModal')">
+                <i class="fa-solid fa-plus"></i> New Quotation
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="quotationsTable">
+            <thead>
+                <tr>
+                    <th>Quotation ID</th>
+                    <th>Customer</th>
+                    <th>Date / Valid Until</th>
+                    <th>Bag Designs</th>
+                    <th>Grand Total</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for q in quotations %}
+                <tr>
+                    <td><span class="badge badge-info">{{ q.reference_id }}</span></td>
+                    <td><strong>{{ q.customer.name }}</strong></td>
+                    <td>
+                        <div>{{ q.quotation_date|date:"Y-m-d" }}</div>
+                        {% if q.valid_until %}<div style="font-size:11px;color:var(--secondary-text);">Valid: {{ q.valid_until|date:"Y-m-d" }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ q.lines.count }} Design(s)</strong>
+                        <div style="font-size:11px;color:var(--secondary-text);">
+                            {% for l in q.lines.all %}{{ l.design_version.version_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                        </div>
+                    </td>
+                    <td><strong>{{ q.currency.symbol }}{{ q.grand_total|floatformat:2 }}</strong> <span style="font-size:11px;color:var(--secondary-text);">{{ q.currency.code }}</span></td>
+                    <td>
+                        {% if q.status == 'ACCEPTED' %}<span class="badge badge-success">Converted / Accepted</span>
+                        {% elif q.status == 'REJECTED' %}<span class="badge badge-danger">Rejected</span>
+                        {% else %}<span class="badge badge-warning">{{ q.get_status_display }}</span>{% endif %}
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            {% if q.status != 'ACCEPTED' %}
+                            <form method="post" action="{% url 'sales:quotations' %}" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_type" value="convert_to_order">
+                                <input type="hidden" name="qtn_id" value="{{ q.id }}">
+                                <button type="submit" class="btn-icon btn-icon-restore">
+                                    <i class="fa-solid fa-arrow-right-arrow-left"></i> Convert to Order
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="badge badge-purple">Order Created</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No quotations yet. Click "+ New Quotation" to create one.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL: Create Multi-Design Quotation -->
+<div class="erp-modal-backdrop" id="newQuotationModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-lines"></i> Create Multi-Design Quotation</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newQuotationModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:quotations' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_quotation">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Customer *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'customer' %}">
+                            <input type="hidden" name="customer_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search customer..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Currency *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search currency (USD, BDT)..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="quotation_date">Quotation Date *</label>
+                        <input type="date" id="quotation_date" name="quotation_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="valid_until">Valid Until</label>
+                        <input type="date" id="valid_until" name="valid_until" class="form-control">
+                    </div>
+                </div>
+
+                <!-- Dynamic Bag Design Lines -->
+                <div class="line-items-box">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+                        <strong style="font-size:13px;"><i class="fa-solid fa-layer-group" style="color:var(--primary);"></i> Bag Design Items</strong>
+                        <button type="button" class="btn btn-dark" style="height:32px;font-size:12px;" onclick="addQtnLineRow()">
+                            <i class="fa-solid fa-plus"></i> Add Another Design
+                        </button>
+                    </div>
+                    <div id="qtnLinesContainer"></div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px;">
+                    <label class="form-label" for="qtn_notes">Terms &amp; Notes</label>
+                    <textarea id="qtn_notes" name="notes" class="form-control" placeholder="Lead time, FOB/CIF terms, packaging notes"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newQuotationModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Quotation</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function addQtnLineRow() {
+        const container = document.getElementById('qtnLinesContainer');
+        const row = document.createElement('div');
+        row.className = 'line-row-card';
+        row.innerHTML = `
+            <div class="line-row-grid">
+                <div>
+                    <label class="form-label">Bag Design Version *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'design_version' %}">
+                        <input type="hidden" name="line_version_id[]" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" class="form-control smart-dropdown-search" placeholder="Search DSG-XXXXX-V01..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label">Qty (pcs) *</label>
+                    <input type="number" step="1" name="line_quantity[]" class="form-control" value="500" min="1" required>
+                </div>
+                <div>
+                    <label class="form-label">Unit Price *</label>
+                    <input type="number" step="0.01" name="line_unit_price[]" class="form-control" value="0.00" required>
+                </div>
+                <div>
+                    <label class="form-label">Color</label>
+                    <input type="text" name="line_color[]" class="form-control" placeholder="Black">
+                </div>
+                <div>
+                    <label class="form-label">Delivery Date</label>
+                    <input type="date" name="line_delivery_date[]" class="form-control">
+                </div>
+                <div>
+                    <button type="button" class="btn-icon btn-icon-archive" style="height:38px;" onclick="this.closest('.line-row-card').remove()">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+        initSmartDropdowns(row);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        addQtnLineRow();
+    });
+</script>
+{% endblock %}

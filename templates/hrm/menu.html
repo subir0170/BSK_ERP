@@ -1,0 +1,386 @@
+<style>
+    @keyframes hrmMenuPop {
+        0% {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.96);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .hrm-submenu-bar {
+        background-color: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: relative;
+        z-index: 50;
+    }
+
+    .hrm-submenu-links {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .hrm-submenu-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: var(--secondary-text);
+        background: transparent;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        font-family: inherit;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.16s ease,
+                    color 0.16s ease,
+                    border-color 0.16s ease,
+                    box-shadow 0.18s ease;
+    }
+
+    .hrm-submenu-pill i {
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hrm-submenu-pill .fa-chevron-down {
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hrm-dropdown.open > .hrm-submenu-pill {
+        background-color: #F1F5F9;
+        color: var(--text);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .hrm-dropdown.open > .hrm-submenu-pill i:first-child {
+        transform: scale(1.12);
+    }
+
+    .hrm-dropdown.open > .hrm-submenu-pill .fa-chevron-down {
+        transform: rotate(180deg);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .hrm-submenu-pill:hover,
+        .hrm-dropdown:hover > .hrm-submenu-pill {
+            background-color: #F1F5F9;
+            color: var(--text);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+        }
+
+        .hrm-submenu-pill:hover i:first-child,
+        .hrm-dropdown:hover > .hrm-submenu-pill i:first-child {
+            transform: scale(1.12);
+        }
+
+        .hrm-dropdown:hover > .hrm-submenu-pill .fa-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        .hrm-dropdown:hover > .hrm-dropdown-menu {
+            display: block;
+            animation: hrmMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+    }
+
+    .hrm-submenu-pill:active {
+        transform: translateY(0) scale(0.99);
+    }
+
+    .hrm-submenu-pill.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        font-weight: 600;
+    }
+
+    .hrm-submenu-pill.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    .hrm-dropdown {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .hrm-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        min-width: 225px;
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+        display: none;
+        transform-origin: top left;
+        z-index: 1200;
+    }
+
+    .hrm-dropdown.open > .hrm-dropdown-menu {
+        display: block;
+        animation: hrmMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .hrm-dropdown::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 10px;
+    }
+
+    .hrm-sub-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--secondary-text);
+        text-decoration: none;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.15s ease,
+                    color 0.15s ease,
+                    border-color 0.15s ease;
+    }
+
+    .hrm-sub-item i {
+        width: 15px;
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.16s ease;
+    }
+
+    .hrm-sub-item:hover {
+        background-color: #F1F5F9;
+        color: var(--text);
+        transform: translateX(4px) scale(1.01);
+    }
+
+    .hrm-sub-item:hover i {
+        transform: scale(1.1);
+        color: var(--primary);
+    }
+
+    .hrm-sub-item.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        font-weight: 600;
+    }
+
+    .hrm-sub-item.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .hrm-submenu-pill,
+        .hrm-submenu-pill i,
+        .hrm-dropdown-menu,
+        .hrm-sub-item,
+        .hrm-sub-item i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */
+    @media (max-width: 1024px) {
+        .hrm-submenu-bar {
+            padding: 8px 12px;
+        }
+
+        .hrm-submenu-links {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;       /* Firefox */
+            -ms-overflow-style: none;    /* IE / Edge */
+            gap: 6px;
+        }
+
+        .hrm-submenu-links::-webkit-scrollbar {
+            display: none;               /* Chrome, Safari, Opera */
+        }
+
+        .hrm-submenu-pill {
+            padding: 7px 12px;
+            font-size: 12.5px;
+        }
+
+        .hrm-dropdown.open > .hrm-dropdown-menu {
+            position: fixed;
+            z-index: 2000;
+        }
+    }
+</style>
+
+<div class="hrm-submenu-bar">
+    <div class="hrm-submenu-links" id="hrmSubmenuLinks">
+        <a href="{% url 'hrm:dashboard' %}" class="hrm-submenu-pill {% if active_tab == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Overview</span>
+        </a>
+
+        <a href="{% url 'hrm:employees' %}" class="hrm-submenu-pill {% if active_tab == 'employees' %}active{% endif %}">
+            <i class="fa-solid fa-id-badge"></i>
+            <span>Employees</span>
+        </a>
+
+        <div class="hrm-dropdown">
+            <button type="button" class="hrm-submenu-pill {% if active_tab == 'attendance' or active_tab == 'leave' or active_tab == 'calendar' %}active{% endif %}" onclick="toggleHrmMenu(this)">
+                <i class="fa-solid fa-clock"></i>
+                <span>Time &amp; Attendance</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="hrm-dropdown-menu">
+                <a href="{% url 'hrm:attendance' %}" class="hrm-sub-item {% if active_tab == 'attendance' %}active{% endif %}">
+                    <i class="fa-solid fa-fingerprint"></i>
+                    <span>Daily Attendance</span>
+                </a>
+                <a href="{% url 'hrm:leave' %}" class="hrm-sub-item {% if active_tab == 'leave' %}active{% endif %}">
+                    <i class="fa-solid fa-plane-departure"></i>
+                    <span>Leave Management</span>
+                </a>
+                <a href="{% url 'hrm:calendar' %}" class="hrm-sub-item {% if active_tab == 'calendar' %}active{% endif %}">
+                    <i class="fa-solid fa-calendar-days"></i>
+                    <span>HR Calendar</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrm-dropdown">
+            <button type="button" class="hrm-submenu-pill {% if active_tab == 'kpi' or active_tab == 'ot_rates' or active_tab == 'incentives' or active_tab == 'loans' or active_tab == 'salary_structure' or active_tab == 'payroll' %}active{% endif %}" onclick="toggleHrmMenu(this)">
+                <i class="fa-solid fa-money-check-dollar"></i>
+                <span>Performance &amp; Payroll</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="hrm-dropdown-menu">
+                <a href="{% url 'hrm:kpi' %}" class="hrm-sub-item {% if active_tab == 'kpi' %}active{% endif %}">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>KPI Evaluation</span>
+                </a>
+                <a href="{% url 'hrm:ot_rates' %}" class="hrm-sub-item {% if active_tab == 'ot_rates' %}active{% endif %}">
+                    <i class="fa-solid fa-business-time"></i>
+                    <span>OT Rates &amp; Rules</span>
+                </a>
+                <a href="{% url 'hrm:incentives' %}" class="hrm-sub-item {% if active_tab == 'incentives' %}active{% endif %}">
+                    <i class="fa-solid fa-gift"></i>
+                    <span>Incentives</span>
+                </a>
+                <a href="{% url 'hrm:loans' %}" class="hrm-sub-item {% if active_tab == 'loans' %}active{% endif %}">
+                    <i class="fa-solid fa-hand-holding-dollar"></i>
+                    <span>Loans &amp; Advance</span>
+                </a>
+                <a href="{% url 'hrm:salary_structure' %}" class="hrm-sub-item {% if active_tab == 'salary_structure' %}active{% endif %}">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Salary Structure</span>
+                </a>
+                <a href="{% url 'hrm:payroll' %}" class="hrm-sub-item {% if active_tab == 'payroll' %}active{% endif %}">
+                    <i class="fa-solid fa-money-bill-wave"></i>
+                    <span>Monthly Payroll</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="hrm-dropdown">
+            <button type="button" class="hrm-submenu-pill {% if active_tab == 'approvals' or active_tab == 'self_service' %}active{% endif %}" onclick="toggleHrmMenu(this)">
+                <i class="fa-solid fa-check-double"></i>
+                <span>Approvals &amp; Portal</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="hrm-dropdown-menu">
+                <a href="{% url 'hrm:approvals' %}" class="hrm-sub-item {% if active_tab == 'approvals' %}active{% endif %}">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>Approval Center</span>
+                </a>
+                <a href="{% url 'hrm:self_service' %}" class="hrm-sub-item {% if active_tab == 'self_service' %}active{% endif %}">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>Self-Service Portal</span>
+                </a>
+            </div>
+        </div>
+
+        <a href="{% url 'hrm:configuration' %}" class="hrm-submenu-pill {% if active_tab == 'configuration' %}active{% endif %}">
+            <i class="fa-solid fa-gear"></i>
+            <span>Configuration</span>
+        </a>
+    </div>
+</div>
+
+<script>
+    function closeAllHrmMenus() {
+        document.querySelectorAll('.hrm-dropdown.open').forEach(el => {
+            el.classList.remove('open');
+            const menu = el.querySelector('.hrm-dropdown-menu');
+            if (menu) {
+                menu.style.top = '';
+                menu.style.left = '';
+            }
+        });
+    }
+
+    function toggleHrmMenu(btn) {
+        const drop = btn.closest('.hrm-dropdown');
+        const wasOpen = drop.classList.contains('open');
+        closeAllHrmMenus();
+
+        if (!wasOpen) {
+            drop.classList.add('open');
+            if (window.innerWidth <= 1024) {
+                const menu = drop.querySelector('.hrm-dropdown-menu');
+                const rect = btn.getBoundingClientRect();
+                const menuWidth = menu.offsetWidth || 225;
+                let left = rect.left;
+
+                if (left + menuWidth > window.innerWidth - 12) {
+                    left = Math.max(12, window.innerWidth - menuWidth - 12);
+                }
+                menu.style.top = (rect.bottom + 6) + 'px';
+                menu.style.left = left + 'px';
+            }
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.hrm-dropdown')) {
+            closeAllHrmMenus();
+        }
+    });
+
+    const hrmMenuScroller = document.getElementById('hrmSubmenuLinks');
+    if (hrmMenuScroller) {
+        hrmMenuScroller.addEventListener('scroll', closeAllHrmMenus, { passive: true });
+    }
+    window.addEventListener('resize', closeAllHrmMenus);
+</script>

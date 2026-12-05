@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+
+{% block title %}HR Dashboard | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}HR &amp; Payroll Dashboard{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hr-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+    .hr-kpi-card {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 14px;
+        text-decoration: none;
+        color: inherit;
+        background: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .hr-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+        border-color: var(--primary);
+    }
+    .hr-kpi-label { font-size: 11.5px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.4px; display: block; }
+    .hr-kpi-val { font-size: 24px; font-weight: 800; color: var(--text-dark, #0F172A); line-height: 1.2; display: block; margin: 4px 0; }
+    .hr-kpi-sub { font-size: 12px; color: var(--secondary-text); }
+    .kpi-icon-box {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+    .icon-indigo { background: #EEF2FF; color: #4F46E5; }
+    .icon-emerald { background: #ECFDF5; color: #059669; }
+    .icon-amber { background: #FFFBEB; color: #D97706; }
+    .icon-sky { background: #F0F9FF; color: #0284C7; }
+
+    .hr-grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+    .chart-box {
+        position: relative;
+        height: 265px;
+        width: 100%;
+    }
+    .dash-filter-form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: end;
+    }
+    .dash-filter-form .form-group { margin-bottom: 0; min-width: 155px; }
+    @media (max-width: 920px) {
+        .hr-grid-2 { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">HR &amp; Payroll Overview</h2>
+        <p class="page-header-sub">Live workforce directory, daily attendance, pending approvals &amp; monthly payroll summary.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'hrm:excel_export' 'employees' %}" class="btn btn-excel">
+            <i class="fa-solid fa-file-excel"></i> Export Staff (.xlsx)
+        </a>
+        <a href="{% url 'hrm:excel_export' 'payroll' %}?month={{ current_month }}" class="btn btn-excel">
+            <i class="fa-solid fa-file-excel"></i> Export Payroll (.xlsx)
+        </a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card" style="margin-bottom:16px;">
+    <div style="padding:14px 18px;">
+        <form method="get" action="{% url 'hrm:dashboard' %}" class="dash-filter-form">
+            <div class="form-group">
+                <label class="form-label">Department</label>
+                <select name="dept" class="form-control">
+                    <option value="">All Departments</option>
+                    {% for d in departments %}
+                    <option value="{{ d.pk }}" {% if selected_dept == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Payroll Month</label>
+                <input type="month" name="month" value="{{ current_month }}" class="form-control">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Attendance Date</label>
+                <input type="date" name="date" value="{{ selected_date }}" class="form-control">
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Apply Filter</button>
+                <a href="{% url 'hrm:dashboard' %}" class="btn btn-secondary"><i class="fa-solid fa-rotate-left"></i> Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 4 Metric Cards -->
+<div class="hr-kpi-grid">
+    <a href="{% url 'hrm:employees' %}" class="hr-kpi-card">
+        <div>
+            <span class="hr-kpi-label">Active Employees</span>
+            <span class="hr-kpi-val" style="color:#4F46E5;">{{ active_employees }} <span style="font-size:13px;color:var(--secondary-text);font-weight:600;">/ {{ total_employees }}</span></span>
+            <span class="hr-kpi-sub">Archived: <strong>{{ archived_employees }}</strong></span>
+        </div>
+        <div class="kpi-icon-box icon-indigo"><i class="fa-solid fa-users"></i></div>
+    </a>
+
+    <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}" class="hr-kpi-card">
+        <div>
+            <span class="hr-kpi-label">Attendance ({{ selected_date }})</span>
+            <span class="hr-kpi-val" style="color:#059669;">{{ present_today }} Present</span>
+            <span class="hr-kpi-sub">Absent: {{ absent_today }} &bull; Leave: {{ on_leave_today }} &bull; Late: {{ late_today }}</span>
+        </div>
+        <div class="kpi-icon-box icon-emerald"><i class="fa-solid fa-fingerprint"></i></div>
+    </a>
+
+    <a href="{% url 'hrm:approvals' %}" class="hr-kpi-card">
+        <div>
+            <span class="hr-kpi-label">Pending Approvals</span>
+            <span class="hr-kpi-val" style="color:#D97706;">{{ pending_leaves|add:pending_kpis|add:pending_ots|add:pending_incentives }}</span>
+            <span class="hr-kpi-sub">Leave: {{ pending_leaves }} &bull; OT: {{ pending_ots }} &bull; KPI: {{ pending_kpis }} &bull; Inc: {{ pending_incentives }}</span>
+        </div>
+        <div class="kpi-icon-box icon-amber"><i class="fa-solid fa-hourglass-half"></i></div>
+    </a>
+
+    <a href="{% url 'hrm:payroll' %}" class="hr-kpi-card">
+        <div>
+            <span class="hr-kpi-label">Payroll ({{ current_month }})</span>
+            <span class="hr-kpi-val" style="color:#0284C7;">৳{{ month_payroll_total|floatformat:2 }}</span>
+            <span class="hr-kpi-sub">Total Basic: <strong>৳{{ total_basic_salary|floatformat:2 }}</strong></span>
+        </div>
+        <div class="kpi-icon-box icon-sky"><i class="fa-solid fa-money-check-dollar"></i></div>
+    </a>
+</div>
+
+<!-- Charts Row -->
+<div class="hr-grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-column"></i> Department Staff &amp; Basic Salary</h3>
+            <a href="{% url 'hrm:employees' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">Directory</a>
+        </div>
+        <div style="padding:16px;">
+            <div class="chart-box"><canvas id="deptBarChart"></canvas></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-chart-pie"></i> Attendance Overview ({{ selected_date }})</h3>
+            <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}" class="btn btn-secondary" style="height:32px;font-size:12px;">Attendance Log</a>
+        </div>
+        <div style="padding:16px;">
+            <div class="chart-box"><canvas id="attendanceDoughnutChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<!-- Summary Tables Row -->
+<div class="hr-grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-building-user"></i> Department-wise Summary</h3>
+            <a href="{% url 'hrm:employees' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">View All</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Department</th>
+                        <th>Active Staff</th>
+                        <th>Total Basic (৳)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in dept_summary %}
+                    <tr>
+                        <td><strong>{{ d.department__name }}</strong></td>
+                        <td><span class="badge badge-info">{{ d.emp_count }}</span></td>
+                        <td><strong>৳{{ d.total_basic|default:"0.00"|floatformat:2 }}</strong></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" style="text-align:center;color:var(--secondary-text);padding:20px;">No employee data yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-calendar-check"></i> Upcoming Holidays &amp; HR Events</h3>
+            <a href="{% url 'hrm:calendar' %}" class="btn btn-primary" style="height:32px;font-size:12px;">Open Calendar</a>
+        </div>
+        <div style="padding:14px 16px; display:flex; flex-direction:column; gap:8px;">
+            {% for h in upcoming_holidays %}
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#F5F3FF; border-radius:8px; font-size:13px;">
+                <span><strong>{{ h.name }}</strong> <span class="badge badge-purple">Holiday</span></span>
+                <span style="font-weight:700; color:#6D28D9;">{{ h.date|date:"d M Y" }}</span>
+            </div>
+            {% endfor %}
+            {% for ev in upcoming_events %}
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 12px; background:#F0F9FF; border-radius:8px; font-size:13px;">
+                <span><strong>{{ ev.title }}</strong> <span class="badge badge-info">{{ ev.get_event_type_display }}</span></span>
+                <span style="font-weight:700; color:#0284C7;">{{ ev.start_date|date:"d M Y" }}</span>
+            </div>
+            {% endfor %}
+            {% if not upcoming_holidays and not upcoming_events %}
+            <p style="text-align:center;color:var(--secondary-text);padding:18px 0;margin:0;">No upcoming holidays or events scheduled.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Recent Activities -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent HR Activities</h3>
+        <a href="{% url 'hrm:approvals' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">Approval Center</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Employee</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                    <th>Performed By</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for act in recent_activities %}
+                <tr>
+                    <td>{{ act.created_at|date:"d M Y, h:i A" }}</td>
+                    <td><strong>{{ act.employee.employee_id }}</strong> &mdash; {{ act.employee.full_name }}</td>
+                    <td><span class="badge badge-info">{{ act.action }}</span></td>
+                    <td>{{ act.details }}</td>
+                    <td>{{ act.performed_by|default:"System" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;">No recent HR activities recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const deptLabels = {{ dept_labels_json|safe }};
+    const deptCounts = {{ dept_counts_json|safe }};
+    const deptSalaries = {{ dept_salaries_json|safe }};
+    const attData = {{ att_chart_json|safe }};
+
+    const deptCtx = document.getElementById('deptBarChart');
+    if (deptCtx && typeof Chart !== 'undefined') {
+        new Chart(deptCtx, {
+            type: 'bar',
+            data: {
+                labels: deptLabels.length ? deptLabels : ['No Data'],
+                datasets: [
+                    { label: 'Active Staff', data: deptCounts.length ? deptCounts : [0], backgroundColor: '#4F46E5', borderRadius: 6, maxBarThickness: 32, yAxisID: 'yStaff' },
+                    { label: 'Total Basic (৳)', data: deptSalaries.length ? deptSalaries : [0], backgroundColor: '#0284C7', borderRadius: 6, maxBarThickness: 32, yAxisID: 'ySalary' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    yStaff: { type: 'linear', position: 'left', beginAtZero: true, ticks: { stepSize: 1 } },
+                    ySalary: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { callback: v => '৳' + Number(v).toLocaleString() } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    const attCtx = document.getElementById('attendanceDoughnutChart');
+    if (attCtx && typeof Chart !== 'undefined') {
+        const hasAtt = attData.some(v => Number(v) > 0);
+        new Chart(attCtx, {
+            type: 'doughnut',
+            data: {
+                labels: hasAtt ? ['Present', 'Absent', 'On Leave', 'Late'] : ['No Attendance Recorded'],
+                datasets: [{
+                    data: hasAtt ? attData : [1],
+                    backgroundColor: hasAtt ? ['#10B981', '#EF4444', '#3B82F6', '#F59E0B'] : ['#E2E8F0'],
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+});
+</script>
+{% endblock %}

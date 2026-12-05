@@ -1,0 +1,384 @@
+{% extends "base.html" %}
+
+{% block title %}HR Configuration | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Central HR &amp; Payroll Configuration{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .offday-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .offday-pill {
+        display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+        border: 1.5px solid var(--border); border-radius: 999px; font-size: 12.5px; font-weight: 700;
+        background: #F8FAFC; cursor: pointer;
+    }
+    .offday-pill:has(input:checked) { background: #FEF2F2; border-color: #EF4444; color: #B91C1C; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">HR &amp; Payroll Master Configuration</h2>
+        <p class="page-header-sub">Manage company settings, departments, designations, grades, work shifts, holidays &amp; KPI metrics.</p>
+    </div>
+</div>
+
+<!-- General Settings -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-gear"></i> General HR &amp; Payroll Settings</h3>
+    </div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}
+            <input type="hidden" name="config_action" value="general">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label class="form-label">Company Name (For Payslips)</label>
+                    <input type="text" name="company_name" value="{{ cfg.company_name }}" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Employee ID Prefix</label>
+                    <input type="text" name="employee_id_prefix" value="{{ cfg.employee_id_prefix }}" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Late Grace Minutes</label>
+                    <input type="number" name="late_grace_minutes" value="{{ cfg.late_grace_minutes }}" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Weekly Off Days</label>
+                    <div class="offday-grid">
+                        {% for day in all_weekdays %}
+                        <label class="offday-pill">
+                            <input type="checkbox" name="weekly_off_days" value="{{ day }}" {% if day in selected_off_days %}checked{% endif %}>
+                            <span>{{ day }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div style="text-align:right;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Settings</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 1. Departments -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-building"></i> 1. Departments</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openDeptModal('', '')"><i class="fa-solid fa-plus"></i> Add Department</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Code</th><th>Department Name</th><th>Status</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for d in departments %}
+                <tr>
+                    <td><span class="badge badge-info">{{ d.code }}</span></td>
+                    <td><strong>{{ d.name }}</strong></td>
+                    <td><span class="badge badge-success">Active</span></td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openDeptModal('{{ d.pk }}', '{{ d.name|escapejs }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--secondary-text);">No departments created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 2. Designations -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-user-tie"></i> 2. Designations</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openDesigModal('', '', '')"><i class="fa-solid fa-plus"></i> Add Designation</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Designation Name</th><th>Department</th><th>Status</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for dg in designations %}
+                <tr>
+                    <td><strong>{{ dg.name }}</strong></td>
+                    <td><span class="badge badge-info">{{ dg.department.name|default:"All Departments" }}</span></td>
+                    <td><span class="badge badge-success">Active</span></td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openDesigModal('{{ dg.pk }}', '{{ dg.name|escapejs }}', '{{ dg.department_id|default:'' }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--secondary-text);">No designations created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 3. Grades -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-layer-group"></i> 3. Grades</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openGradeModal('', '', '', '')"><i class="fa-solid fa-plus"></i> Add Grade</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Grade</th><th>Department</th><th>Designation</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for g in grades %}
+                <tr>
+                    <td><span class="badge badge-purple">{{ g.name }}</span></td>
+                    <td>{{ g.department.name|default:"-" }}</td>
+                    <td>{{ g.designation.name|default:"-" }}</td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openGradeModal('{{ g.pk }}', '{{ g.name|escapejs }}', '{{ g.department_id|default:'' }}', '{{ g.designation_id|default:'' }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" style="text-align:center;padding:20px;color:var(--secondary-text);">No grades created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 4. Shifts -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-clock"></i> 4. Work Shifts</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openShiftModal('', '', '08:00', '17:00', '15', '8.00')"><i class="fa-solid fa-plus"></i> Add Shift</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Shift Name</th><th>Start</th><th>End</th><th>Grace (Min)</th><th>Regular Hrs</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for s in shifts %}
+                <tr>
+                    <td><strong>{{ s.name }}</strong></td>
+                    <td>{{ s.start_time|time:"h:i A" }}</td>
+                    <td>{{ s.end_time|time:"h:i A" }}</td>
+                    <td>{{ s.grace_minutes }} min</td>
+                    <td><strong>{{ s.regular_hours }} hrs</strong></td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openShiftModal('{{ s.pk }}', '{{ s.name|escapejs }}', '{{ s.start_time|time:'H:i' }}', '{{ s.end_time|time:'H:i' }}', '{{ s.grace_minutes }}', '{{ s.regular_hours }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--secondary-text);">No shifts configured yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 5. Public Holidays -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-calendar-day"></i> 5. Public Holidays</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openHolidayModal('', '', '')"><i class="fa-solid fa-plus"></i> Add Holiday</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Date</th><th>Holiday Name</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for h in holidays %}
+                <tr>
+                    <td><strong>{{ h.date|date:"d M Y" }}</strong></td>
+                    <td>{{ h.name }}</td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openHolidayModal('{{ h.pk }}', '{{ h.name|escapejs }}', '{{ h.date|date:'Y-m-d' }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="3" style="text-align:center;padding:20px;color:var(--secondary-text);">No public holidays added yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 6. KPI Metrics -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-bullseye"></i> 6. KPI Metrics</h3>
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openKpiModal('', '', 'Operational', '100.00', '25.00')"><i class="fa-solid fa-plus"></i> Add KPI</button>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Code</th><th>KPI Name</th><th>Category</th><th>Target</th><th>Weight %</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for k in kpi_configs %}
+                <tr>
+                    <td><span class="badge badge-warning">{{ k.code }}</span></td>
+                    <td><strong>{{ k.name }}</strong></td>
+                    <td>{{ k.category }}</td>
+                    <td>{{ k.target_value }}</td>
+                    <td><strong>{{ k.weight_pct }}%</strong></td>
+                    <td class="col-actions"><button type="button" class="btn-icon btn-icon-edit" onclick="openKpiModal('{{ k.pk }}', '{{ k.name|escapejs }}', '{{ k.category|escapejs }}', '{{ k.target_value }}', '{{ k.weight_pct }}')"><i class="fa-solid fa-pen"></i> Edit</button></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align:center;padding:20px;color:var(--secondary-text);">No KPI metrics configured yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modals -->
+<div class="erp-modal-backdrop" id="deptModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="deptModalTitle">Add Department</h3><button type="button" class="erp-modal-close" onclick="closeModal('deptModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_department"><input type="hidden" name="obj_id" id="deptObjId">
+            <div class="erp-modal-body">
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Department Name *</label><input type="text" name="name" id="deptNameInput" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('deptModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="desigModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="desigModalTitle">Add Designation</h3><button type="button" class="erp-modal-close" onclick="closeModal('desigModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_designation"><input type="hidden" name="obj_id" id="desigObjId">
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">Department *</label><select name="department" id="desigDeptSelect" class="form-control" required><option value="">-- Select Department --</option>{% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}</select></div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Designation Name *</label><input type="text" name="name" id="desigNameInput" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('desigModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="gradeModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="gradeModalTitle">Add Grade</h3><button type="button" class="erp-modal-close" onclick="closeModal('gradeModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_grade"><input type="hidden" name="obj_id" id="gradeObjId">
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">Department *</label><select name="department" id="gradeDeptSelect" class="form-control" required onchange="loadGradeDesignations(this.value, '')"><option value="">-- Select Department --</option>{% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}</select></div>
+                <div class="form-group"><label class="form-label">Designation *</label><select name="designation" id="gradeDesigSelect" class="form-control" required><option value="">-- Select Department First --</option></select></div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Grade Name *</label><input type="text" name="grade_label" id="gradeLabelInput" class="form-control" required placeholder="e.g. Grade A"></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('gradeModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="shiftModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="shiftModalTitle">Add Shift</h3><button type="button" class="erp-modal-close" onclick="closeModal('shiftModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_shift"><input type="hidden" name="obj_id" id="shiftObjId">
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">Shift Name *</label><input type="text" name="name" id="shiftNameInput" class="form-control" required></div>
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Start Time *</label><input type="time" name="start_time" id="shiftStartInput" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">End Time *</label><input type="time" name="end_time" id="shiftEndInput" class="form-control" required></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Grace Minutes</label><input type="number" name="grace_minutes" id="shiftGraceInput" class="form-control" value="15"></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Regular Hours</label><input type="number" step="0.25" name="regular_hours" id="shiftHoursInput" class="form-control" value="8.00"></div>
+                </div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('shiftModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="holidayModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="holidayModalTitle">Add Public Holiday</h3><button type="button" class="erp-modal-close" onclick="closeModal('holidayModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_holiday"><input type="hidden" name="obj_id" id="holidayObjId">
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">Holiday Name *</label><input type="text" name="name" id="holidayNameInput" class="form-control" required></div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Date *</label><input type="date" name="date" id="holidayDateInput" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('holidayModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="kpiModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="kpiModalTitle">Add KPI Metric</h3><button type="button" class="erp-modal-close" onclick="closeModal('kpiModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:configuration_save' %}">
+            {% csrf_token %}<input type="hidden" name="config_action" value="save_kpi"><input type="hidden" name="obj_id" id="kpiObjId">
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">KPI Name *</label><input type="text" name="name" id="kpiNameInput" class="form-control" required></div>
+                <div class="form-group"><label class="form-label">Category</label><input type="text" name="category" id="kpiCategoryInput" class="form-control" value="Operational"></div>
+                <div class="form-grid">
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Target Value</label><input type="number" step="0.01" name="target_value" id="kpiTargetInput" class="form-control" value="100.00"></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Weight (%)</label><input type="number" step="0.01" name="weight_pct" id="kpiWeightInput" class="form-control" value="25.00"></div>
+                </div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('kpiModal')">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openDeptModal(id, name) {
+        document.getElementById('deptObjId').value = id;
+        document.getElementById('deptNameInput').value = name;
+        document.getElementById('deptModalTitle').textContent = id ? 'Edit Department' : 'Add Department';
+        openModal('deptModal');
+    }
+    function openDesigModal(id, name, deptId) {
+        document.getElementById('desigObjId').value = id;
+        document.getElementById('desigNameInput').value = name;
+        document.getElementById('desigDeptSelect').value = deptId || '';
+        document.getElementById('desigModalTitle').textContent = id ? 'Edit Designation' : 'Add Designation';
+        openModal('desigModal');
+    }
+    function loadGradeDesignations(deptId, selectedDesigId) {
+        const sel = document.getElementById('gradeDesigSelect');
+        sel.innerHTML = '<option value="">Loading...</option>';
+        fetch("{% url 'hrm:designations_by_dept' %}?dept_id=" + encodeURIComponent(deptId || ''))
+            .then(r => r.json())
+            .then(data => {
+                sel.innerHTML = '<option value="">-- Select Designation --</option>';
+                (data.designations || []).forEach(dg => {
+                    const opt = document.createElement('option');
+                    opt.value = dg.id; opt.textContent = dg.name;
+                    if (String(dg.id) === String(selectedDesigId)) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            });
+    }
+    function openGradeModal(id, gradeLabel, deptId, desigId) {
+        document.getElementById('gradeObjId').value = id;
+        document.getElementById('gradeLabelInput').value = gradeLabel || '';
+        document.getElementById('gradeDeptSelect').value = deptId || '';
+        loadGradeDesignations(deptId || '', desigId || '');
+        document.getElementById('gradeModalTitle').textContent = id ? 'Edit Grade' : 'Add Grade';
+        openModal('gradeModal');
+    }
+    function openShiftModal(id, name, startTime, endTime, graceMin, regHours) {
+        document.getElementById('shiftObjId').value = id;
+        document.getElementById('shiftNameInput').value = name || '';
+        document.getElementById('shiftStartInput').value = startTime || '08:00';
+        document.getElementById('shiftEndInput').value = endTime || '17:00';
+        document.getElementById('shiftGraceInput').value = graceMin || '15';
+        document.getElementById('shiftHoursInput').value = regHours || '8.00';
+        document.getElementById('shiftModalTitle').textContent = id ? 'Edit Shift' : 'Add Shift';
+        openModal('shiftModal');
+    }
+    function openHolidayModal(id, name, hdate) {
+        document.getElementById('holidayObjId').value = id;
+        document.getElementById('holidayNameInput').value = name;
+        document.getElementById('holidayDateInput').value = hdate;
+        document.getElementById('holidayModalTitle').textContent = id ? 'Edit Public Holiday' : 'Add Public Holiday';
+        openModal('holidayModal');
+    }
+    function openKpiModal(id, name, category, targetVal, weightPct) {
+        document.getElementById('kpiObjId').value = id;
+        document.getElementById('kpiNameInput').value = name;
+        document.getElementById('kpiCategoryInput').value = category || 'Operational';
+        document.getElementById('kpiTargetInput').value = targetVal || '100.00';
+        document.getElementById('kpiWeightInput').value = weightPct || '25.00';
+        document.getElementById('kpiModalTitle').textContent = id ? 'Edit KPI Metric' : 'Add KPI Metric';
+        openModal('kpiModal');
+    }
+</script>
+{% endblock %}

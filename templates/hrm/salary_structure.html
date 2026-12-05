@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Salary Structure | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Dynamic Salary Structure Management{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .form-grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .form-grid-4 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Salary Structure</h2>
+        <p class="page-header-sub">Define Department, Designation &amp; Grade wise Basic Salary, Allowances &amp; Perfect Attendance Bonus.</p>
+    </div>
+</div>
+
+{% if can_manage_hr %}
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-sliders"></i> Create / Update Salary Structure</h3></div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% url 'hrm:salary_structure_save' %}">
+            {% csrf_token %}
+            <div class="form-grid-4">
+                <div class="form-group">
+                    <label class="form-label">1. Department *</label>
+                    <select name="department" id="ssDeptSelect" class="form-control" required onchange="onSsDeptChange(this.value)">
+                        <option value="">-- Select Department --</option>
+                        {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">2. Designation *</label>
+                    <select name="designation" id="ssDesigSelect" class="form-control" required onchange="onSsDesigChange()">
+                        <option value="">-- Select Department First --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">3. Grade *</label>
+                    <select name="grade" id="ssGradeSelect" class="form-control" required>
+                        <option value="">-- Select Designation First --</option>
+                    </select>
+                </div>
+                <div class="form-group"><label class="form-label">Basic Salary (৳) *</label><input type="number" step="0.01" name="basic_salary" value="25000.00" class="form-control" required></div>
+                <div class="form-group"><label class="form-label">House Rent (% of Basic)</label><input type="number" step="0.01" name="house_rent_pct" value="50.00" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Medical Allowance (৳)</label><input type="number" step="0.01" name="medical_allowance" value="1500.00" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Conveyance Allowance (৳)</label><input type="number" step="0.01" name="conveyance_allowance" value="1000.00" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Food Allowance (৳)</label><input type="number" step="0.01" name="food_allowance" value="1200.00" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Other Allowance (৳)</label><input type="number" step="0.01" name="other_allowance" value="0.00" class="form-control"></div>
+                <div class="form-group"><label class="form-label">Perfect Att. Bonus (৳)</label><input type="number" step="0.01" name="perfect_attendance_bonus" value="1000.00" class="form-control"></div>
+            </div>
+            <div style="text-align:right; margin-top:8px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Salary Structure</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-list"></i> Configured Salary Structures</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr><th>Department</th><th>Designation</th><th>Grade</th><th>Basic Salary</th><th>House Rent %</th><th>Medical</th><th>Conveyance</th><th>Food</th><th>Perfect Att. Bonus</th></tr>
+            </thead>
+            <tbody>
+                {% for s in structures %}
+                <tr>
+                    <td><strong>{{ s.department.name|default:"All" }}</strong></td>
+                    <td>{{ s.designation.name|default:"All" }}</td>
+                    <td><span class="badge badge-purple">{{ s.grade.name|default:"All" }}</span></td>
+                    <td><strong>৳{{ s.basic_salary|floatformat:2 }}</strong></td>
+                    <td>{{ s.house_rent_pct }}%</td>
+                    <td>৳{{ s.medical_allowance|floatformat:2 }}</td>
+                    <td>৳{{ s.conveyance_allowance|floatformat:2 }}</td>
+                    <td>৳{{ s.food_allowance|floatformat:2 }}</td>
+                    <td style="color:#059669;"><strong>৳{{ s.perfect_attendance_bonus|floatformat:2 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" style="text-align:center;color:var(--secondary-text);padding:24px;">No salary structures configured yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function onSsDeptChange(deptId) {
+        const desigSel = document.getElementById('ssDesigSelect');
+        const gradeSel = document.getElementById('ssGradeSelect');
+        gradeSel.innerHTML = '<option value="">-- Select Designation First --</option>';
+        if (!deptId) { desigSel.innerHTML = '<option value="">-- Select Department First --</option>'; return; }
+        desigSel.innerHTML = '<option value="">Loading...</option>';
+        fetch("{% url 'hrm:designations_by_dept' %}?dept_id=" + encodeURIComponent(deptId))
+            .then(r => r.json())
+            .then(data => {
+                desigSel.innerHTML = '<option value="">-- Select Designation --</option>';
+                (data.designations || []).forEach(dg => { const opt = document.createElement('option'); opt.value = dg.id; opt.textContent = dg.name; desigSel.appendChild(opt); });
+            });
+    }
+    function onSsDesigChange() {
+        const deptId = document.getElementById('ssDeptSelect').value;
+        const desigId = document.getElementById('ssDesigSelect').value;
+        const gradeSel = document.getElementById('ssGradeSelect');
+        if (!deptId || !desigId) { gradeSel.innerHTML = '<option value="">-- Select Designation First --</option>'; return; }
+        gradeSel.innerHTML = '<option value="">Loading...</option>';
+        fetch("{% url 'hrm:designations_by_dept' %}?dept_id=" + encodeURIComponent(deptId) + "&desig_id=" + encodeURIComponent(desigId))
+            .then(r => r.json())
+            .then(data => {
+                gradeSel.innerHTML = '<option value="">-- Select Grade --</option>';
+                (data.grades || []).forEach(g => { const opt = document.createElement('option'); opt.value = g.id; opt.textContent = g.name; gradeSel.appendChild(opt); });
+            });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Asset Register | Accounting | BSK Bag ERP{% endblock %}
+{% block page_title %}Fixed Asset Register &amp; Depreciation{% endblock %}
+
+{% block app_menu %}
+    {% include "accounting/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">
+            {% if show_archived %}Archived Fixed Assets{% else %}Fixed Asset Register{% endif %}
+        </h2>
+        <p class="page-header-sub">Total Active Net Book Value: <strong style="color:#059669;">৳{{ total_fixed_asset_nbv|floatformat:2 }}</strong></p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if show_archived %}
+            <a href="{% url 'accounting:asset_register' %}" class="btn btn-secondary">Active Assets</a>
+        {% else %}
+            <a href="{% url 'accounting:asset_register' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+        {% endif %}
+        <button type="button" class="btn btn-primary" onclick="openAssetModal()"><i class="fa-solid fa-plus"></i> Register Asset</button>
+    </div>
+</div>
+
+{% include "accounting/_filter_bar.html" with export_tab="asset_register" %}
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Asset Name</th>
+                    <th>Category</th>
+                    <th>Purchase Date</th>
+                    <th>Cost</th>
+                    <th>Life</th>
+                    <th>Annual Dep.</th>
+                    <th>Net Book Value</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fa in fixed_assets %}
+                <tr>
+                    <td>
+                        <strong>{{ fa.name }}</strong>
+                        <div style="font-size:11px;color:var(--secondary-text);"><code>{{ fa.asset_code }}</code>{% if fa.warehouse %} &bull; {{ fa.warehouse.name }}{% endif %}</div>
+                    </td>
+                    <td>{{ fa.get_category_display }}</td>
+                    <td>{{ fa.purchase_date|date:"d M Y" }}</td>
+                    <td><strong>৳{{ fa.purchase_cost|floatformat:2 }}</strong></td>
+                    <td>{{ fa.useful_life_years }} Yrs</td>
+                    <td style="color:#D97706;">৳{{ fa.annual_depreciation|floatformat:2 }}/yr</td>
+                    <td style="color:#059669; font-weight:800;">৳{{ fa.net_book_value|floatformat:2 }}</td>
+                    <td>
+                        <span class="badge {% if fa.status == 'ACTIVE' %}badge-success{% elif fa.status == 'MAINTENANCE' %}badge-warning{% else %}badge-danger{% endif %}">
+                            {{ fa.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-edit"
+                                onclick="editAssetModal('{{ fa.id }}','{{ fa.name|escapejs }}','{{ fa.category }}','{{ fa.warehouse_id|default:"" }}','{{ fa.purchase_date|date:"Y-m-d" }}','{{ fa.purchase_cost }}','{{ fa.salvage_value }}','{{ fa.useful_life_years }}','{{ fa.status }}','{{ fa.remarks|escapejs }}')">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </button>
+                            <form method="post" action="{% url 'accounting:archive_asset' fa.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if fa.is_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if fa.is_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i>
+                                    {% if fa.is_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" style="text-align:center;color:var(--secondary-text);padding:24px;">No fixed assets registered yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add / Edit Fixed Asset Modal -->
+<div class="erp-modal-backdrop" id="assetModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="asTitle"><i class="fa-solid fa-building-shield"></i> Register Fixed Asset</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('assetModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'accounting:save_asset' %}">
+            {% csrf_token %}
+            <input type="hidden" name="asset_id" id="asId">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Asset Name *</label><input type="text" name="name" id="asName" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Category</label><select name="category" id="asCat" class="form-control">{% for k,v in asset_categories %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Warehouse / Location</label><select name="warehouse" id="asWh" class="form-control"><option value="">-- Main Factory --</option>{% for w in warehouses %}<option value="{{ w.pk }}">{{ w.name }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Purchase Date *</label><input type="date" name="purchase_date" id="asDate" value="{{ today_str }}" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Purchase Cost (৳) *</label><input type="number" step="0.01" name="purchase_cost" id="asCost" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Salvage Value (৳)</label><input type="number" step="0.01" name="salvage_value" id="asSalvage" value="0.00" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Useful Life (Years) *</label><input type="number" name="useful_life_years" id="asLife" value="5" min="1" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Status</label><select name="status" id="asStatus" class="form-control">{% for k,v in asset_statuses %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Remarks / Note</label><input type="text" name="note" id="asNote" class="form-control"></div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('assetModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Asset</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openAssetModal() {
+    document.getElementById('asTitle').innerHTML = '<i class="fa-solid fa-building-shield"></i> Register Fixed Asset';
+    document.getElementById('asId').value = '';
+    document.getElementById('asName').value = '';
+    document.getElementById('asWh').value = '';
+    document.getElementById('asCost').value = '';
+    document.getElementById('asSalvage').value = '0.00';
+    document.getElementById('asLife').value = '5';
+    document.getElementById('asStatus').value = 'ACTIVE';
+    document.getElementById('asNote').value = '';
+    openModal('assetModal');
+}
+function editAssetModal(id, name, cat, wh, dt, cost, salvage, life, status, note) {
+    document.getElementById('asTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Fixed Asset';
+    document.getElementById('asId').value = id;
+    document.getElementById('asName').value = name;
+    document.getElementById('asCat').value = cat;
+    document.getElementById('asWh').value = wh;
+    document.getElementById('asDate').value = dt;
+    document.getElementById('asCost').value = cost;
+    document.getElementById('asSalvage').value = salvage;
+    document.getElementById('asLife').value = life;
+    document.getElementById('asStatus').value = status;
+    document.getElementById('asNote').value = note;
+    openModal('assetModal');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}Approval Center | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Central HR Approval Center{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Central HR Approval Center</h2>
+        <p class="page-header-sub">Approve or reject pending leave, overtime, KPI, incentive, loan &amp; profile update requests.</p>
+    </div>
+</div>
+
+<!-- Pending Leaves -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-plane-departure"></i> Pending Leave Approvals</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Employee</th><th>Leave Type</th><th>Dates</th><th>Days</th><th>Reason</th><th>Status</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for lv in pending_leaves %}
+                <tr>
+                    <td><span class="badge badge-info">{{ lv.employee.employee_id }}</span> <strong>{{ lv.employee.full_name }}</strong></td>
+                    <td>{{ lv.leave_type.name }}</td>
+                    <td>{{ lv.start_date|date:"d M" }} &rarr; {{ lv.end_date|date:"d M Y" }}</td>
+                    <td><strong>{{ lv.total_days }}</strong></td>
+                    <td>{{ lv.reason }}</td>
+                    <td><span class="badge badge-warning">{{ lv.get_status_display }}</span></td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="category" value="LEAVE"><input type="hidden" name="record_id" value="{{ lv.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore"><i class="fa-solid fa-check"></i> Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive"><i class="fa-solid fa-xmark"></i> Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:20px;">No pending leave approvals.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pending OT, KPI, Incentives, Loans & Profile -->
+<div class="card">
+    <div class="card-header"><h3 class="card-title"><i class="fa-solid fa-check-double"></i> Pending OT, KPI, Incentive, Loan &amp; Profile Requests</h3></div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Category</th><th>Employee</th><th>Details</th><th class="col-actions">Action</th></tr></thead>
+            <tbody>
+                {% for ot in pending_ots %}
+                <tr>
+                    <td><span class="badge badge-info">Overtime</span></td>
+                    <td><strong>{{ ot.employee.employee_id }}</strong> &mdash; {{ ot.employee.full_name }}</td>
+                    <td>{{ ot.ot_date|date:"d M Y" }} &bull; {{ ot.payable_ot_hours }} hrs &bull; <strong>৳{{ ot.ot_amount }}</strong></td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}<input type="hidden" name="category" value="OT"><input type="hidden" name="record_id" value="{{ ot.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore">Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% for k in pending_kpis %}
+                <tr>
+                    <td><span class="badge badge-purple">KPI Score</span></td>
+                    <td><strong>{{ k.employee.employee_id }}</strong> &mdash; {{ k.employee.full_name }}</td>
+                    <td>{{ k.kpi.name }} ({{ k.period_label }}) &bull; Score: <strong>{{ k.weighted_score }}</strong> ({{ k.performance_grade }})</td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}<input type="hidden" name="category" value="KPI"><input type="hidden" name="record_id" value="{{ k.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore">Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% for inc in pending_incentives %}
+                <tr>
+                    <td><span class="badge badge-success">Incentive</span></td>
+                    <td><strong>{{ inc.employee.employee_id }}</strong> &mdash; {{ inc.employee.full_name }}</td>
+                    <td>{{ inc.get_incentive_type_display }} ({{ inc.payroll_month }}) &bull; <strong>৳{{ inc.amount }}</strong></td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}<input type="hidden" name="category" value="INCENTIVE"><input type="hidden" name="record_id" value="{{ inc.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore">Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% for ln in pending_loans %}
+                <tr>
+                    <td><span class="badge badge-warning">{{ ln.get_record_type_display }}</span></td>
+                    <td><strong>{{ ln.employee.employee_id }}</strong> &mdash; {{ ln.employee.full_name }}</td>
+                    <td>Total: <strong>৳{{ ln.total_amount }}</strong> (Monthly: ৳{{ ln.monthly_installment }})</td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}<input type="hidden" name="category" value="LOAN"><input type="hidden" name="record_id" value="{{ ln.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore">Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% for pr in pending_profile_reqs %}
+                <tr>
+                    <td><span class="badge badge-info">Profile Update</span></td>
+                    <td><strong>{{ pr.employee.employee_id }}</strong> &mdash; {{ pr.employee.full_name }}</td>
+                    <td>Change <strong>{{ pr.field_name }}</strong> to "{{ pr.new_value }}"</td>
+                    <td class="col-actions">
+                        <form method="post" action="{% url 'hrm:approval_action' %}" style="display:flex; gap:6px;">
+                            {% csrf_token %}<input type="hidden" name="category" value="PROFILE"><input type="hidden" name="record_id" value="{{ pr.pk }}">
+                            <button type="submit" name="decision" value="APPROVE" class="btn-icon btn-icon-restore">Approve</button>
+                            <button type="submit" name="decision" value="REJECT" class="btn-icon btn-icon-archive">Reject</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not pending_ots and not pending_kpis and not pending_incentives and not pending_loans and not pending_profile_reqs %}
+                <tr><td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">All caught up! No pending items.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

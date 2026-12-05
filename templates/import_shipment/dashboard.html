@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Export & Shipment Overview | BSK Bag ERP{% endblock %}
+{% block page_title %}Export, Invoicing &amp; Shipment Overview{% endblock %}
+
+{% block app_menu %}
+    {% include "import_shipment/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .modern-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .modern-kpi-card {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .mk-label { font-size: 11px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.5px; }
+    .mk-value { font-size: 26px; font-weight: 800; margin: 4px 0 2px; line-height: 1.2; }
+    .mk-sub { font-size: 12px; color: var(--secondary-text); font-weight: 500; }
+    .mk-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+
+    .mk-green  .mk-value { color: #059669; }
+    .mk-green  .mk-icon  { background-color: #D1FAE5; color: #059669; }
+    .mk-purple .mk-value { color: #4F46E5; }
+    .mk-purple .mk-icon  { background-color: #E0E7FF; color: #4F46E5; }
+    .mk-blue   .mk-value { color: #0284C7; }
+    .mk-blue   .mk-icon  { background-color: #E0F2FE; color: #0284C7; }
+    .mk-amber  .mk-value { color: #D97706; }
+    .mk-amber  .mk-icon  { background-color: #FEF3C7; color: #D97706; }
+
+    .hub-link { font-size: 13px; font-weight: 600; color: var(--purple); text-decoration: none; }
+    .hub-link:hover { text-decoration: underline; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Export Documentation &amp; Logistics Control</h2>
+        <p class="page-header-sub">Track Commercial Invoices, Packing Lists, container dispatches, and buyer deliveries.</p>
+    </div>
+</div>
+
+<div class="modern-kpi-grid">
+    <div class="modern-kpi-card mk-green">
+        <div>
+            <div class="mk-label">Total Export Value</div>
+            <div class="mk-value">{{ total_export_value|floatformat:0 }}</div>
+            <div class="mk-sub">{{ total_invoices }} Commercial Invoices</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-blue">
+        <div>
+            <div class="mk-label">Active Shipments</div>
+            <div class="mk-value">{{ active_shipments }}</div>
+            <div class="mk-sub">Preparing / In Transit</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-ship"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-purple">
+        <div>
+            <div class="mk-label">Delivered Orders</div>
+            <div class="mk-value">{{ delivered_shipments }}</div>
+            <div class="mk-sub">Completed Buyer Shipments</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-circle-check"></i></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-file-invoice-dollar"></i> Recent Commercial Invoices</h3>
+        <a href="{% url 'import_shipment:invoices_packing' %}" class="hub-link">Manage Invoices &amp; Packing Lists &rarr;</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Invoice No.</th>
+                    <th>Buyer</th>
+                    <th>Incoterms</th>
+                    <th>Grand Total</th>
+                    <th class="col-actions">Print / Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in recent_invoices %}
+                <tr>
+                    <td><span class="badge badge-info">{{ inv.reference_id }}</span></td>
+                    <td><strong>{{ inv.customer.name }}</strong></td>
+                    <td><span class="badge badge-purple">{{ inv.incoterms }}</span></td>
+                    <td><strong>{{ inv.currency.symbol }}{{ inv.grand_total|floatformat:2 }}</strong></td>
+                    <td class="col-actions">
+                        <a href="{% url 'import_shipment:invoice_print' inv.id %}" target="_blank" class="btn-icon btn-icon-view">
+                            <i class="fa-solid fa-print"></i> Print
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;">No commercial invoices yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

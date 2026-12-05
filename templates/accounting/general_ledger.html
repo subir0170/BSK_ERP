@@ -1,0 +1,565 @@
+{% extends "base.html" %}
+
+{% block title %}General Ledger | Accounting | BSK Bag ERP{% endblock %}
+{% block page_title %}General Ledger &amp; Journal Vouchers{% endblock %}
+
+{% block app_menu %}
+    {% include "accounting/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .gl-card {
+        padding: 0;
+        overflow: visible;
+    }
+
+    .gl-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+        background: #F8FAFC;
+        border-radius: 12px 12px 0 0;
+    }
+
+    /* Multi-Select Account Dropdown */
+    .gl-multiselect {
+        position: relative;
+        min-width: 310px;
+        max-width: 390px;
+        width: 100%;
+    }
+    .gl-ms-trigger {
+        width: 100%;
+        height: 38px;
+        padding: 0 12px;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+        font-family: inherit;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gl-ms-trigger:hover,
+    .gl-multiselect.open .gl-ms-trigger {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.10);
+    }
+    .gl-ms-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: left;
+    }
+    .gl-ms-menu {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        width: 100%;
+        min-width: 320px;
+        background: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.15);
+        z-index: 1200;
+        overflow: hidden;
+    }
+    .gl-multiselect.open .gl-ms-menu {
+        display: block;
+    }
+    .gl-ms-search-box {
+        padding: 10px;
+        border-bottom: 1px solid #F1F5F9;
+        background: #F8FAFC;
+    }
+    .gl-ms-search-box input {
+        width: 100%;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-family: inherit;
+    }
+    .gl-ms-list {
+        max-height: 240px;
+        overflow-y: auto;
+        padding: 6px;
+    }
+    .gl-ms-option {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+    }
+    .gl-ms-option:hover {
+        background: #EFF6FF;
+        color: var(--primary);
+    }
+    .gl-ms-option input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--primary);
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+    .gl-ms-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-top: 1px solid #F1F5F9;
+        background: #F8FAFC;
+    }
+
+    /* Professional Accounting Table */
+    .gl-table-wrap {
+        width: 100%;
+        overflow-x: visible;
+    }
+    #glTable {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    #glTable thead th {
+        background: #F1F5F9;
+        color: #475569;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        padding: 12px 14px;
+        border-bottom: 1.5px solid #E2E8F0;
+        white-space: nowrap;
+        text-align: left;
+    }
+    #glTable tbody td {
+        padding: 14px 14px;
+        border-bottom: 1px solid #F1F5F9;
+        white-space: normal;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        vertical-align: top;
+        font-size: 13px;
+        color: #1E293B;
+    }
+    #glTable tbody tr {
+        transition: background-color 0.14s ease;
+    }
+    #glTable tbody tr:hover {
+        background-color: #F8FAFC;
+    }
+    #glTable tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    /* Voucher Cell */
+    .voucher-code {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-family: 'SFMono-Regular', Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1D4ED8;
+        background: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        padding: 3px 8px;
+        border-radius: 6px;
+    }
+    .voucher-date {
+        font-size: 11.5px;
+        color: #64748B;
+        margin-top: 5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    /* Clean Left-Aligned Single-Line Type Tag */
+    .gl-type-tag {
+        display: inline-block;
+        padding: 4px 9px;
+        border-radius: 6px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #4338CA;
+        background-color: #EEF2FF;
+        border: 1px solid #E0E7FF;
+        white-space: nowrap;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: left;
+    }
+
+    /* Clean Double-Entry Dr / Cr Block (No Background Color, Cr Indented from Left) */
+    .je-lines-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .je-line-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 2px 0;
+        background: transparent;
+        border: none;
+        font-size: 13px;
+        line-height: 1.4;
+    }
+    .je-line-dr {
+        margin-left: 0;
+    }
+    .je-line-cr {
+        margin-left: 28px;
+    }
+    .je-line-left {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+    }
+    .je-tag {
+        font-size: 11.5px;
+        font-weight: 800;
+        text-transform: uppercase;
+        background: transparent;
+        padding: 0;
+        flex-shrink: 0;
+        letter-spacing: 0.3px;
+    }
+    .je-tag-dr {
+        color: #15803D;
+    }
+    .je-tag-cr {
+        color: #B91C1C;
+    }
+    .je-acc-name {
+        font-weight: 600;
+        color: #0F172A;
+    }
+    .je-acc-code {
+        font-family: 'SFMono-Regular', Consolas, monospace;
+        font-size: 11.5px;
+        color: #64748B;
+        margin-right: 4px;
+    }
+    .je-line-amt {
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        font-size: 12.5px;
+    }
+    .je-amt-dr { color: #15803D; }
+    .je-amt-cr { color: #B91C1C; }
+
+    /* Narration & Amount */
+    .gl-narration {
+        font-size: 12.5px;
+        color: #334155;
+        line-height: 1.45;
+    }
+    .gl-ref-tag {
+        display: inline-block;
+        margin-top: 4px;
+        font-size: 11px;
+        color: #64748B;
+        background: #F1F5F9;
+        padding: 2px 7px;
+        border-radius: 4px;
+    }
+    .num-cell {
+        text-align: right !important;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap !important;
+    }
+    .total-amount-pill {
+        font-size: 13.5px;
+        font-weight: 800;
+        color: #0F172A;
+        font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 1024px) {
+        .gl-table-wrap { overflow-x: auto; }
+        #glTable { table-layout: auto; min-width: 780px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">General Ledger &amp; Journal Book</h2>
+        <p class="page-header-sub">Inspect single or multi-account running balances, or post manual double-entry journal vouchers.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if show_archived %}
+            <a href="{% url 'accounting:general_ledger' %}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active Vouchers</a>
+        {% else %}
+            <a href="{% url 'accounting:general_ledger' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+        {% endif %}
+        <button type="button" class="btn btn-primary" onclick="openJvModal()"><i class="fa-solid fa-plus"></i> Manual Journal</button>
+    </div>
+</div>
+
+{% include "accounting/_filter_bar.html" with export_tab="general_ledger" %}
+
+<div class="card gl-card">
+    <div class="gl-toolbar">
+        <form method="get" id="glAccountFilterForm" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0; flex:1;">
+            {% if active_period %}<input type="hidden" name="period" value="{{ active_period }}">{% endif %}
+            {% if start_date %}<input type="hidden" name="start_date" value="{{ start_date }}">{% endif %}
+            {% if end_date %}<input type="hidden" name="end_date" value="{{ end_date }}">{% endif %}
+            {% if selected_wo_id %}<input type="hidden" name="wo_id" value="{{ selected_wo_id }}">{% endif %}
+            {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+
+            <div class="gl-multiselect" id="glAccountMulti">
+                <button type="button" class="gl-ms-trigger" onclick="toggleGlMultiDropdown()">
+                    <span class="gl-ms-label" id="glMsLabel">
+                        {% if selected_accounts %}
+                            {% if selected_accounts|length == 1 %}
+                                [{{ selected_accounts.0.code }}] {{ selected_accounts.0.name }}
+                            {% else %}
+                                {{ selected_accounts|length }} Accounts Selected
+                            {% endif %}
+                        {% else %}
+                            -- All Vouchers (Journal Book) --
+                        {% endif %}
+                    </span>
+                    <i class="fa-solid fa-chevron-down" style="font-size:11px; color:var(--secondary-text);"></i>
+                </button>
+
+                <div class="gl-ms-menu">
+                    <div class="gl-ms-search-box">
+                        <input type="text" placeholder="Search account code or name..." oninput="filterGlMultiOptions(this.value)">
+                    </div>
+                    <div class="gl-ms-list" id="glMsOptionsList">
+                        {% for acc in accounts %}
+                        <label class="gl-ms-option">
+                            <input type="checkbox" name="account_ids" value="{{ acc.id }}" {% if acc.id in selected_account_ids %}checked{% endif %} onchange="updateGlMsLabel()">
+                            <span><strong>[{{ acc.code }}]</strong> {{ acc.name }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <div class="gl-ms-footer">
+                        <button type="button" class="btn btn-secondary" style="height:30px; font-size:12px; padding:0 10px;" onclick="clearGlMultiAccounts()">Clear All</button>
+                        <button type="submit" class="btn btn-primary" style="height:30px; font-size:12px; padding:0 14px;"><i class="fa-solid fa-check"></i> Apply</button>
+                    </div>
+                </div>
+            </div>
+
+            {% if selected_accounts %}
+            <a href="{% url 'accounting:general_ledger' %}" class="btn btn-secondary" style="height:38px;">Show All Vouchers</a>
+            {% endif %}
+        </form>
+
+        <div class="live-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="live-search-input" placeholder="Search voucher, narration..." oninput="liveFilterTable(this, 'glTable')">
+        </div>
+    </div>
+
+    <div class="gl-table-wrap">
+        {% if selected_accounts %}
+        <!-- ACCOUNT LEDGER VIEW (SINGLE OR MULTI-ACCOUNT) -->
+        <table id="glTable">
+            <thead>
+                <tr>
+                    <th style="width:11%;">Date</th>
+                    <th style="width:14%;">Voucher #</th>
+                    <th style="width:21%;">Account</th>
+                    <th style="width:24%;">Particulars</th>
+                    <th class="num-cell" style="width:10%;">Debit</th>
+                    <th class="num-cell" style="width:10%;">Credit</th>
+                    <th class="num-cell" style="width:10%;">Balance</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ln in ledger_lines %}
+                <tr>
+                    <td style="color:#475569; font-weight:500;">{{ ln.journal.entry_date|date:"d M Y" }}</td>
+                    <td><span class="voucher-code">{{ ln.journal.voucher_no }}</span></td>
+                    <td>
+                        <span class="je-acc-code">[{{ ln.account.code }}]</span>
+                        <strong>{{ ln.account.name }}</strong>
+                    </td>
+                    <td class="gl-narration">{{ ln.line_note|default:ln.journal.narration }}</td>
+                    <td class="num-cell" style="color:#15803D; font-weight:700;">{% if ln.debit > 0 %}৳{{ ln.debit|floatformat:2 }}{% else %}<span style="color:#CBD5E1;">—</span>{% endif %}</td>
+                    <td class="num-cell" style="color:#B91C1C; font-weight:700;">{% if ln.credit > 0 %}৳{{ ln.credit|floatformat:2 }}{% else %}<span style="color:#CBD5E1;">—</span>{% endif %}</td>
+                    <td class="num-cell"><strong style="color:#0F172A;">৳{{ ln.running_balance|floatformat:2 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:32px;">No ledger transactions found for selected account(s).</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <!-- JOURNAL BOOK VIEW -->
+        <table id="glTable">
+            <thead>
+                <tr>
+                    <th style="width:14%;">Voucher &amp; Date</th>
+                    <th style="width:19%;">Type</th>
+                    <th style="width:36%;">Journal Entries (Dr / Cr)</th>
+                    <th style="width:19%;">Narration</th>
+                    <th class="num-cell" style="width:12%;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for je in journals %}
+                <tr>
+                    <td>
+                        <span class="voucher-code">{{ je.voucher_no }}</span>
+                        <div class="voucher-date">
+                            <i class="fa-regular fa-calendar"></i> {{ je.entry_date|date:"d M Y" }}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="gl-type-tag" title="{{ je.get_entry_type_display }}">{{ je.get_entry_type_display }}</span>
+                    </td>
+                    <td>
+                        <div class="je-lines-stack">
+                            {% for ln in je.lines.all %}
+                                {% if ln.debit > 0 %}
+                                <div class="je-line-row je-line-dr">
+                                    <div class="je-line-left">
+                                        <span class="je-tag je-tag-dr">Dr.</span>
+                                        <span class="je-acc-name"><span class="je-acc-code">{{ ln.account.code }}</span>{{ ln.account.name }}</span>
+                                    </div>
+                                    <span class="je-line-amt je-amt-dr">৳{{ ln.debit|floatformat:2 }}</span>
+                                </div>
+                                {% else %}
+                                <div class="je-line-row je-line-cr">
+                                    <div class="je-line-left">
+                                        <span class="je-tag je-tag-cr">Cr.</span>
+                                        <span class="je-acc-name"><span class="je-acc-code">{{ ln.account.code }}</span>{{ ln.account.name }}</span>
+                                    </div>
+                                    <span class="je-line-amt je-amt-cr">৳{{ ln.credit|floatformat:2 }}</span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="gl-narration">{{ je.narration }}</div>
+                        {% if je.reference_no %}
+                        <span class="gl-ref-tag">Ref: {{ je.reference_no }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="num-cell">
+                        <span class="total-amount-pill">৳{{ je.total_debit|floatformat:2 }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:32px;">No journal vouchers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Post Manual Journal Modal -->
+<div class="erp-modal-backdrop" id="jvModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="jvModalTitle"><i class="fa-solid fa-book-open"></i> Post Manual Journal</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('jvModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'accounting:create_voucher' %}">
+            {% csrf_token %}
+            <input type="hidden" name="voucher_id" id="jvId">
+            <input type="hidden" name="next" value="{% url 'accounting:general_ledger' %}">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Voucher Type</label><select name="voucher_type" id="jvType" class="form-control"><option value="PAYMENT">Payment</option><option value="RECEIPT">Receipt</option><option value="CONTRA">Contra</option><option value="GENERAL">Journal Adjustment</option></select></div>
+                    <div class="form-group"><label class="form-label">Date *</label><input type="date" name="entry_date" id="jvDate" value="{{ today_str }}" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Debit Account *</label><select name="debit_account" id="jvDr" class="form-control" required>{% for a in accounts %}<option value="{{ a.id }}">[{{ a.code }}] {{ a.name }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Credit Account *</label><select name="credit_account" id="jvCr" class="form-control" required>{% for a in accounts %}<option value="{{ a.id }}">[{{ a.code }}] {{ a.name }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Amount (৳) *</label><input type="number" step="0.01" name="amount" id="jvAmt" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Work Order</label><select name="work_order" id="jvWo" class="form-control"><option value="">-- General --</option>{% for w in all_work_orders %}<option value="{{ w.pk }}">{{ w.reference_id }}</option>{% endfor %}</select></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Reference</label><input type="text" name="reference" id="jvRef" class="form-control"></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Narration *</label><input type="text" name="narration" id="jvNar" class="form-control" required></div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('jvModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save &amp; Post</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleGlMultiDropdown() {
+        document.getElementById('glAccountMulti').classList.toggle('open');
+    }
+
+    function filterGlMultiOptions(query) {
+        const q = (query || '').toLowerCase().trim();
+        document.querySelectorAll('#glMsOptionsList .gl-ms-option').forEach(opt => {
+            opt.style.display = opt.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+        });
+    }
+
+    function updateGlMsLabel() {
+        const checked = document.querySelectorAll('#glMsOptionsList input[type="checkbox"]:checked');
+        const lbl = document.getElementById('glMsLabel');
+        if (checked.length === 0) {
+            lbl.textContent = '-- All Vouchers (Journal Book) --';
+        } else if (checked.length === 1) {
+            lbl.textContent = checked[0].closest('.gl-ms-option').textContent.trim();
+        } else {
+            lbl.textContent = checked.length + ' Accounts Selected';
+        }
+    }
+
+    function clearGlMultiAccounts() {
+        document.querySelectorAll('#glMsOptionsList input[type="checkbox"]').forEach(cb => cb.checked = false);
+        updateGlMsLabel();
+        document.getElementById('glAccountFilterForm').submit();
+    }
+
+    document.addEventListener('click', function (e) {
+        const multi = document.getElementById('glAccountMulti');
+        if (multi && !multi.contains(e.target)) {
+            multi.classList.remove('open');
+        }
+    });
+
+    function openJvModal() {
+        document.getElementById('jvModalTitle').innerHTML = '<i class="fa-solid fa-book-open"></i> Post Manual Journal';
+        document.getElementById('jvId').value = '';
+        document.getElementById('jvAmt').value = '';
+        document.getElementById('jvRef').value = '';
+        document.getElementById('jvNar').value = '';
+        openModal('jvModal');
+    }
+</script>
+{% endblock %}

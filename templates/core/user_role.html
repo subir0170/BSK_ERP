@@ -1,0 +1,968 @@
+{% extends "base.html" %}
+
+{% block title %}User &amp; Role Management | {{ erp_company.name|default:"ERP" }}{% endblock %}
+{% block page_title %}User &amp; Role Access Control{% endblock %}
+
+{% block extra_css %}
+<style>
+    .ur-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+    .ur-kpi-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .ur-kpi-lbl { font-size: 11px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; letter-spacing: 0.4px; }
+    .ur-kpi-val { font-size: 22px; font-weight: 800; color: var(--text); margin-top: 4px; }
+    .ur-kpi-ico { width: 42px; height: 42px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+
+    .mod-chip-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        max-width: 340px;
+    }
+    .mod-chip {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #F1F5F9;
+        color: #334155;
+        border: 1px solid #E2E8F0;
+    }
+    .perm-check-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        background: #F8FAFC;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px;
+    }
+    .perm-check-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+    }
+    .perm-check-item input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        accent-color: var(--primary);
+        cursor: pointer;
+    }
+    .role-access-hint {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+        flex-wrap: wrap;
+    }
+    .role-access-badge {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--primary);
+        background: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .emp-link-box {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+    }
+    .emp-link-title {
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .emp-link-tag {
+        font-size: 10.5px;
+        font-weight: 600;
+        color: #64748B;
+        background: #E2E8F0;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+
+    .pass-input-wrap {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+    .pass-input-wrap .form-control {
+        padding-right: 40px;
+    }
+    .pass-eye-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 28px;
+        height: 28px;
+        border: none;
+        background: transparent;
+        color: var(--secondary-text);
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        font-size: 13px;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+    .pass-eye-btn:hover {
+        color: var(--primary);
+        background-color: #EFF6FF;
+    }
+
+    .super-mail-banner {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        background: #EFF6FF;
+        border: 1px solid #BFDBFE;
+        border-left: 4px solid #2563EB;
+        border-radius: 10px;
+        margin-bottom: 18px;
+        font-size: 12.5px;
+        color: #1E3A8A;
+    }
+
+    @media (max-width: 900px) {
+        .ur-kpi-grid { grid-template-columns: 1fr; }
+        .perm-check-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+        .perm-check-grid { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">User &amp; Role Management</h2>
+        <p class="page-header-sub">Assign module permissions, action rights, and hierarchical user creation/archiving rules.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" onclick="openRoleModal()">
+            <i class="fa-solid fa-shield-halved"></i> New Role
+        </button>
+        {% if creatable_roles %}
+        <button type="button" class="btn btn-primary" onclick="openUserModal()">
+            <i class="fa-solid fa-user-plus"></i> Add User
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Summary KPIs -->
+<div class="ur-kpi-grid">
+    <div class="ur-kpi-card">
+        <div>
+            <div class="ur-kpi-lbl">Active ERP Users</div>
+            <div class="ur-kpi-val" style="color:#2563EB;">{{ total_active_users }}</div>
+        </div>
+        <div class="ur-kpi-ico" style="background:#EFF6FF; color:#2563EB;"><i class="fa-solid fa-users"></i></div>
+    </div>
+    <div class="ur-kpi-card">
+        <div>
+            <div class="ur-kpi-lbl">Archived Users</div>
+            <div class="ur-kpi-val" style="color:#DC2626;">{{ total_archived_users }}</div>
+        </div>
+        <div class="ur-kpi-ico" style="background:#FEF2F2; color:#DC2626;"><i class="fa-solid fa-user-slash"></i></div>
+    </div>
+    <div class="ur-kpi-card">
+        <div>
+            <div class="ur-kpi-lbl">Active Roles</div>
+            <div class="ur-kpi-val" style="color:#059669;">{{ total_active_roles }}</div>
+        </div>
+        <div class="ur-kpi-ico" style="background:#ECFDF5; color:#059669;"><i class="fa-solid fa-id-badge"></i></div>
+    </div>
+</div>
+
+<!-- Pill Tabs -->
+<div class="ui-tabs">
+    <button type="button" class="ui-tab-btn {% if active_subtab == 'users' %}active{% endif %}" data-tab-group="urTabs" onclick="switchTab('urTabs', 'paneUsers', this)">
+        <i class="fa-solid fa-users"></i> System Users
+    </button>
+    <button type="button" class="ui-tab-btn {% if active_subtab == 'roles' %}active{% endif %}" data-tab-group="urTabs" onclick="switchTab('urTabs', 'paneRoles', this)">
+        <i class="fa-solid fa-user-shield"></i> Roles &amp; Permissions
+    </button>
+    {% if is_super_admin %}
+    <button type="button" class="ui-tab-btn {% if active_subtab == 'mail_settings' %}active{% endif %}" data-tab-group="urTabs" onclick="switchTab('urTabs', 'paneMailSettings', this)">
+        <i class="fa-solid fa-envelope-lock"></i> Super Admin Mail Settings
+    </button>
+    {% endif %}
+</div>
+
+<!-- TAB 1: USERS -->
+<div class="ui-tab-pane {% if active_subtab == 'users' %}active{% endif %}" data-tab-group="urTabs" id="paneUsers">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fa-solid fa-users"></i>
+                {% if show_archived_users %}Archived Users{% else %}Active ERP Users{% endif %}
+            </h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search user, role, dept..." oninput="liveFilterTable(this, 'usersTable')">
+                </div>
+                {% if show_archived_users %}
+                    <a href="{% url 'core:user_role_management' %}?tab=users" class="btn btn-secondary" style="height:38px;">Active Users</a>
+                {% else %}
+                    <a href="{% url 'core:user_role_management' %}?tab=users&amp;archived_users=1" class="btn btn-secondary" style="height:38px;"><i class="fa-solid fa-box-archive"></i> Archived</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table" id="usersTable">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Department &amp; Employee</th>
+                        <th>Contact</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in profiles %}
+                    <tr>
+                        <td>
+                            <strong>{{ p.user.username }}</strong>
+                            {% if p.user.get_full_name %}
+                            <div style="font-size:11.5px;color:var(--secondary-text);">{{ p.user.get_full_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if p.user.is_superuser %}
+                                <span class="badge badge-purple">Superuser</span>
+                            {% elif p.role %}
+                                <span class="badge badge-info">{{ p.role.name }}</span>
+                            {% else %}
+                                <span class="badge badge-warning">Unassigned</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div>{{ p.department.name|default:"-" }}</div>
+                            {% if p.linked_employee %}
+                            <div style="font-size:11px;color:#059669;font-weight:600;">Emp: {{ p.linked_employee.full_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div>{{ p.phone|default:"-" }}</div>
+                            {% if p.user.email %}<div style="font-size:11px;color:var(--secondary-text);">{{ p.user.email }}</div>{% endif %}
+                        </td>
+                        <td>
+                            {% if p.is_archived %}
+                                <span class="badge badge-danger">Archived</span>
+                            {% elif p.user.is_active %}
+                                <span class="badge badge-success">Active</span>
+                            {% else %}
+                                <span class="badge badge-warning">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-actions">
+                            {% if p.can_manage_this %}
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="editUserModal('{{ p.id }}','{{ p.user.username|escapejs }}','{{ p.user.get_full_name|escapejs }}','{{ p.user.email|escapejs }}','{{ p.phone|escapejs }}','{{ p.role_id|default:'' }}','{{ p.department_id|default:'' }}','{{ p.user.is_active|lower }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if not p.is_self %}
+                                <form method="post" action="{% url 'core:archive_erp_user' p.pk %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'core:user_role_management' %}?tab=users{% if show_archived_users %}&amp;archived_users=1{% endif %}">
+                                    <button type="submit" class="btn-icon {% if p.is_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                        <i class="fa-solid {% if p.is_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i>
+                                        {% if p.is_archived %}Restore{% else %}Archive{% endif %}
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <span style="font-size:11.5px;color:var(--secondary-text);">Restricted</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:24px;">No users found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: ROLES & PERMISSIONS -->
+<div class="ui-tab-pane {% if active_subtab == 'roles' %}active{% endif %}" data-tab-group="urTabs" id="paneRoles">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fa-solid fa-user-shield"></i>
+                {% if show_archived_roles %}Archived Roles{% else %}Roles &amp; Access Matrix{% endif %}
+            </h3>
+            <div class="card-header-right">
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="live-search-input" placeholder="Search role..." oninput="liveFilterTable(this, 'rolesTable')">
+                </div>
+                {% if show_archived_roles %}
+                    <a href="{% url 'core:user_role_management' %}?tab=roles" class="btn btn-secondary" style="height:38px;">Active Roles</a>
+                {% else %}
+                    <a href="{% url 'core:user_role_management' %}?tab=roles&amp;archived_roles=1" class="btn btn-secondary" style="height:38px;"><i class="fa-solid fa-box-archive"></i> Archived</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table" id="rolesTable">
+                <thead>
+                    <tr>
+                        <th>Role Name</th>
+                        <th>Allowed Modules</th>
+                        <th>Rights</th>
+                        <th>Can Add/Archive Roles</th>
+                        <th>Active Users</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in roles %}
+                    <tr>
+                        <td>
+                            <strong>{{ r.name }}</strong>
+                            {% if r.description %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ r.description }}</div>{% endif %}
+                        </td>
+                        <td>
+                            <div class="mod-chip-list">
+                                {% for m_lbl in r.module_names %}
+                                <span class="mod-chip">{{ m_lbl }}</span>
+                                {% empty %}
+                                <span style="font-size:11.5px;color:var(--secondary-text);">None</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            <div style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;">
+                                <span>{% if r.can_edit %}<strong style="color:#059669;">✓ Edit</strong>{% else %}<span style="color:#94A3B8;">— View Only</span>{% endif %}</span>
+                                <span>{% if r.can_manage_users %}<strong style="color:#2563EB;">✓ User Admin</strong>{% else %}<span style="color:#94A3B8;">— No User Admin</span>{% endif %}</span>
+                            </div>
+                        </td>
+                        <td>
+                            {% if r.creatable_names %}
+                                <div class="mod-chip-list">
+                                    {% for cr_name in r.creatable_names %}
+                                    <span class="badge badge-info">{{ cr_name }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <span style="font-size:11.5px;color:var(--secondary-text);">None</span>
+                            {% endif %}
+                        </td>
+                        <td><strong>{{ r.active_user_count }}</strong></td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-edit" onclick="editRoleModal('{{ r.id }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if not r.is_system %}
+                                <form method="post" action="{% url 'core:archive_erp_role' r.pk %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{% url 'core:user_role_management' %}?tab=roles{% if show_archived_roles %}&amp;archived_roles=1{% endif %}">
+                                    <button type="submit" class="btn-icon {% if r.is_active %}btn-icon-archive{% else %}btn-icon-restore{% endif %}">
+                                        <i class="fa-solid {% if r.is_active %}fa-box-archive{% else %}fa-rotate-left{% endif %}"></i>
+                                        {% if r.is_active %}Archive{% else %}Restore{% endif %}
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:24px;">No roles found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 3: SUPER ADMIN ONLY MAIL SETTINGS -->
+{% if is_super_admin and super_mail_settings %}
+<div class="ui-tab-pane {% if active_subtab == 'mail_settings' %}active{% endif %}" data-tab-group="urTabs" id="paneMailSettings">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="fa-solid fa-envelope-lock"></i> Super Admin Outgoing Mail Configuration
+            </h3>
+            <span class="badge badge-purple"><i class="fa-solid fa-shield-halved"></i> Super Admin Only</span>
+        </div>
+
+        <div style="padding:20px;">
+            <div class="super-mail-banner">
+                <div>
+                    <strong>Private Credential Channel:</strong> All user credential and account notification emails are sent through the sender email and encrypted app password configured here. Admin and standard users cannot view or access this configuration.
+                </div>
+                <div>
+                    {% if super_mail_settings.has_app_password %}
+                        <span class="badge badge-success">App Password Configured</span>
+                    {% else %}
+                        <span class="badge badge-warning">App Password Required</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'core:save_super_admin_mail_settings' %}" autocomplete="off">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'core:user_role_management' %}?tab=mail_settings">
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Super Admin Sender Email *</label>
+                        <input type="email" name="sender_email" class="form-control" required
+                            value="{{ super_mail_settings.sender_email }}" placeholder="e.g. superadmin@gmail.com">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">
+                            Gmail / SMTP App Password {% if not super_mail_settings.has_app_password %}*{% endif %}
+                        </label>
+                        <div class="pass-input-wrap">
+                            <input type="password" name="app_password" id="saAppPassInput" class="form-control"
+                                {% if not super_mail_settings.has_app_password %}required{% endif %}
+                                placeholder="{% if super_mail_settings.has_app_password %}•••• •••• •••• •••• (leave blank to keep existing){% else %}Enter 16-character App Password{% endif %}">
+                            <button type="button" class="pass-eye-btn" onclick="toggleSecretField('saAppPassInput', 'saAppPassIcon')" title="Show / Hide App Password">
+                                <i class="fa-solid fa-eye" id="saAppPassIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">SMTP Host</label>
+                        <input type="text" name="host" class="form-control" value="{{ super_mail_settings.host }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">SMTP Port</label>
+                        <input type="number" name="port" class="form-control" value="{{ super_mail_settings.port }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">From Display Name</label>
+                        <input type="text" name="from_display_name" class="form-control" value="{{ super_mail_settings.from_display_name }}">
+                    </div>
+
+                    <div class="form-group" style="display:flex; flex-direction:column; justify-content:center; gap:8px;">
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="use_tls" {% if super_mail_settings.use_tls %}checked{% endif %}>
+                            <span>Use TLS (Port 587)</span>
+                        </label>
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="use_ssl" {% if super_mail_settings.use_ssl %}checked{% endif %}>
+                            <span>Use SSL (Port 465)</span>
+                        </label>
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="is_active" {% if super_mail_settings.is_active %}checked{% endif %}>
+                            <span>Enable Super Admin Mailer</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa-solid fa-floppy-disk"></i> Save Mail Settings
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- MODAL: ADD / EDIT USER -->
+<div class="erp-modal-backdrop" id="userModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="userModalTitle"><i class="fa-solid fa-user-plus"></i> Add ERP User</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('userModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'core:save_erp_user' %}">
+            {% csrf_token %}
+            <input type="hidden" name="profile_id" id="uProfileId">
+            <input type="hidden" name="next" value="{% url 'core:user_role_management' %}?tab=users">
+            <div class="erp-modal-body">
+                <div class="emp-link-box">
+                    <div class="emp-link-title">
+                        <span><i class="fa-solid fa-id-card-clip" style="color:var(--primary);"></i> Link HRM Employee (Optional)</span>
+                        <span class="emp-link-tag">Select Dept &amp; Section to Filter Employees</span>
+                    </div>
+                    <div class="form-grid" style="margin-bottom:0;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label">Department</label>
+                            <select name="department_id" id="uDeptId" class="form-control" onchange="onUserDeptOrSectionChange(true)">
+                                <option value="">-- All Departments --</option>
+                                {% for d in departments %}
+                                <option value="{{ d.id }}">{{ d.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label class="form-label">Section</label>
+                            <select id="uSectionId" class="form-control" onchange="onUserDeptOrSectionChange(true)">
+                                <option value="">-- All Sections --</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0; grid-column: 1 / -1;">
+                            <label class="form-label">Employee Name (Optional)</label>
+                            <select name="employee_id" id="uEmployeeId" class="form-control" onchange="onEmployeeSelectedFillInfo()">
+                                <option value="">-- Standalone User (No Employee Link) --</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Username *</label>
+                        <input type="text" name="username" id="uUsername" class="form-control" placeholder="e.g. karim_emp" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Full Name</label>
+                        <input type="text" name="full_name" id="uFullName" class="form-control" placeholder="e.g. Md. Karim Mia">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Role *</label>
+                        <select name="role_id" id="uRoleId" class="form-control" required onchange="applyRoleAccessToUserForm()">
+                            <option value="">-- Select Role --</option>
+                            {% for r in creatable_roles %}
+                            <option value="{{ r.id }}">{{ r.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" id="uPassLabel">Password *</label>
+                        <div class="pass-input-wrap">
+                            <input type="password" name="password" id="uPassword" class="form-control" placeholder="Enter strong password">
+                            <button type="button" class="pass-eye-btn" id="uPassEyeBtn" onclick="toggleSecretField('uPassword', 'uPassEyeIcon')" title="Show / Hide Password" aria-label="Show or hide password">
+                                <i class="fa-solid fa-eye" id="uPassEyeIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phone</label>
+                        <input type="text" name="phone" id="uPhone" class="form-control" placeholder="e.g. +880 17XX-XXXXXX">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email (For Credentials Mail)</label>
+                        <input type="email" name="email" id="uEmail" class="form-control" placeholder="e.g. karim@example.com">
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="is_active" id="uIsActive" checked>
+                            <span>Account Active</span>
+                        </label>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="send_credentials_email" id="uSendEmail" checked>
+                            <span>Send Credentials via Email</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top:14px; margin-bottom:0;">
+                    <div class="role-access-hint">
+                        <label class="form-label" style="margin-bottom:0;">Module Access List (Auto-checked on Role Select — Check/Uncheck to Customize)</label>
+                        <span class="role-access-badge" id="uSelectedRoleAccessCount">0 Modules Selected</span>
+                    </div>
+                    <div class="perm-check-grid" id="uCustomModulesGrid">
+                        {% for m_code, m_lbl in module_choices %}
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="custom_modules" value="{{ m_code }}" class="u-mod-cb" onchange="updateUserAccessCounter()">
+                            <span>{{ m_lbl }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('userModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save User</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: ADD / EDIT ROLE -->
+<div class="erp-modal-backdrop" id="roleModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="roleModalTitle"><i class="fa-solid fa-user-shield"></i> Create Role</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('roleModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'core:save_erp_role' %}">
+            {% csrf_token %}
+            <input type="hidden" name="role_id" id="rRoleId">
+            <input type="hidden" name="next" value="{% url 'core:user_role_management' %}?tab=roles">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Role Name *</label>
+                        <input type="text" name="name" id="rName" class="form-control" required placeholder="e.g. Floor Supervisor">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description</label>
+                        <input type="text" name="description" id="rDesc" class="form-control" placeholder="e.g. Manages production line & attendance">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Allowed Modules</label>
+                    <div class="perm-check-grid">
+                        {% for m_code, m_lbl in module_choices %}
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="allowed_modules" value="{{ m_code }}" class="r-mod-cb">
+                            <span>{{ m_lbl }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Action &amp; User Admin Rights</label>
+                    <div class="perm-check-grid">
+                        <label class="perm-check-item"><input type="checkbox" name="can_view" id="rCanView" checked><span>View Access</span></label>
+                        <label class="perm-check-item"><input type="checkbox" name="can_edit" id="rCanEdit"><span>Create / Edit</span></label>
+                        <label class="perm-check-item"><input type="checkbox" name="can_archive" id="rCanArchive"><span>Archive / Restore</span></label>
+                        <label class="perm-check-item"><input type="checkbox" name="can_export" id="rCanExport"><span>Export Excel/CSV</span></label>
+                        <label class="perm-check-item"><input type="checkbox" name="can_manage_users" id="rCanManageUsers"><span>Manage Users</span></label>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Allowed Roles to Add / Archive (Hierarchy)</label>
+                    <div class="perm-check-grid">
+                        {% for ar in all_active_roles %}
+                        <label class="perm-check-item">
+                            <input type="checkbox" name="creatable_roles" value="{{ ar.id }}" class="r-cr-cb">
+                            <span>{{ ar.name }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('roleModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Role</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Safe Role, Employee & User Map Registry -->
+<script>
+const ROLE_REGISTRY = {
+    {% for r in roles %}
+    "{{ r.id }}": {
+        id: "{{ r.id }}",
+        name: "{{ r.name|escapejs }}",
+        description: "{{ r.description|escapejs }}",
+        modules: [{% for m in r.expanded_modules|default:r.allowed_modules %}"{{ m|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}],
+        can_edit: {{ r.can_edit|yesno:"true,false" }},
+        can_archive: {{ r.can_archive|yesno:"true,false" }},
+        can_export: {{ r.can_export|yesno:"true,false" }},
+        can_manage_users: {{ r.can_manage_users|yesno:"true,false" }},
+        creatable_roles: [{% for cid in r.creatable_id_list %}{{ cid }}{% if not forloop.last %}, {% endif %}{% endfor %}]
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+};
+
+const SECTIONS_DATA = [
+    {% for s in sections_data %}
+    { id: "{{ s.id|escapejs }}", name: "{{ s.name|escapejs }}", department_id: "{{ s.department_id|escapejs }}" }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+const EMPLOYEES_DATA = [
+    {% for e in employees_data %}
+    {
+        id: "{{ e.id|escapejs }}",
+        name: "{{ e.name|escapejs }}",
+        code: "{{ e.code|escapejs }}",
+        department_id: "{{ e.department_id|escapejs }}",
+        section_id: "{{ e.section_id|escapejs }}",
+        section_name: "{{ e.section_name|escapejs }}",
+        designation_name: "{{ e.designation_name|escapejs }}",
+        phone: "{{ e.phone|escapejs }}",
+        email: "{{ e.email|escapejs }}",
+        linked_user_id: "{{ e.linked_user_id|escapejs }}"
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+];
+
+const USER_PROFILE_REGISTRY = {
+    {% for p in profiles %}
+    "{{ p.id }}": {
+        id: "{{ p.id }}",
+        username: "{{ p.user.username|escapejs }}",
+        full_name: "{{ p.user.get_full_name|escapejs }}",
+        email: "{{ p.user.email|escapejs }}",
+        phone: "{{ p.phone|escapejs }}",
+        role_id: "{{ p.role_id|default:'' }}",
+        department_id: "{{ p.department_id|default:'' }}",
+        section_id: "{{ p.linked_section_id|default:'' }}",
+        employee_id: "{{ p.linked_employee_id|default:'' }}",
+        is_active: {{ p.user.is_active|yesno:"true,false" }},
+        custom_modules: [{% if p.custom_modules %}{% for cm in p.custom_modules %}"{{ cm|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}]
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+};
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function populateSectionAndEmployeeDropdowns(deptId, selectedSectionId, selectedEmployeeId) {
+    const dId = String(deptId || '');
+    const secSelect = document.getElementById('uSectionId');
+    const empSelect = document.getElementById('uEmployeeId');
+    if (!secSelect || !empSelect) return;
+
+    let availSections = SECTIONS_DATA.filter(s => !dId || String(s.department_id) === dId);
+    if (availSections.length === 0) {
+        const map = new Map();
+        EMPLOYEES_DATA.forEach(e => {
+            if ((!dId || String(e.department_id) === dId) && e.section_id && !map.has(String(e.section_id))) {
+                map.set(String(e.section_id), { id: String(e.section_id), name: e.section_name || e.section_id });
+            }
+        });
+        availSections = Array.from(map.values());
+    }
+
+    secSelect.innerHTML = '<option value="">-- All Sections --</option>';
+    availSections.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = s.name;
+        if (selectedSectionId && String(selectedSectionId) === String(s.id)) opt.selected = true;
+        secSelect.appendChild(opt);
+    });
+
+    const activeSecId = String(secSelect.value || '');
+
+    const filteredEmps = EMPLOYEES_DATA.filter(e => {
+        const matchDept = !dId || String(e.department_id) === dId;
+        const matchSec = !activeSecId || String(e.section_id) === activeSecId;
+        return matchDept && matchSec;
+    });
+
+    empSelect.innerHTML = '<option value="">-- Standalone User (No Employee Link) --</option>';
+    filteredEmps.forEach(e => {
+        const opt = document.createElement('option');
+        opt.value = e.id;
+        const metaParts = [];
+        if (e.code) metaParts.push(e.code);
+        if (e.designation_name) metaParts.push(e.designation_name);
+        opt.textContent = metaParts.length ? `${e.name} (${metaParts.join(' • ')})` : e.name;
+        if (selectedEmployeeId && String(selectedEmployeeId) === String(e.id)) opt.selected = true;
+        empSelect.appendChild(opt);
+    });
+}
+
+function onUserDeptOrSectionChange(resetEmployee) {
+    const deptId = document.getElementById('uDeptId').value;
+    const secId = document.getElementById('uSectionId').value;
+    const curEmpId = resetEmployee ? '' : document.getElementById('uEmployeeId').value;
+    populateSectionAndEmployeeDropdowns(deptId, secId, curEmpId);
+}
+
+function onEmployeeSelectedFillInfo() {
+    const empId = String(document.getElementById('uEmployeeId').value || '');
+    if (!empId) return;
+    const emp = EMPLOYEES_DATA.find(e => String(e.id) === empId);
+    if (!emp) return;
+
+    const fullNameEl = document.getElementById('uFullName');
+    const phoneEl = document.getElementById('uPhone');
+    const emailEl = document.getElementById('uEmail');
+
+    if (fullNameEl && !fullNameEl.value.trim() && emp.name) fullNameEl.value = emp.name;
+    if (phoneEl && !phoneEl.value.trim() && emp.phone) phoneEl.value = emp.phone;
+    if (emailEl && !emailEl.value.trim() && emp.email) emailEl.value = emp.email;
+}
+
+function resetUserPasswordInput(placeholderText) {
+    const input = document.getElementById('uPassword');
+    const icon = document.getElementById('uPassEyeIcon');
+    if (input) {
+        input.type = 'password';
+        input.value = '';
+        input.placeholder = placeholderText || 'Enter strong password';
+    }
+    if (icon) {
+        icon.className = 'fa-solid fa-eye';
+    }
+}
+
+function toggleSecretField(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    if (!input) return;
+    const show = (input.type === 'password');
+    input.type = show ? 'text' : 'password';
+    if (icon) {
+        icon.className = show ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+    }
+}
+
+function updateUserAccessCounter() {
+    const cnt = document.querySelectorAll('.u-mod-cb:checked').length;
+    const badge = document.getElementById('uSelectedRoleAccessCount');
+    if (badge) {
+        badge.textContent = cnt + (cnt === 1 ? ' Module Selected' : ' Modules Selected');
+    }
+}
+
+function setUserModuleCheckboxes(mods) {
+    const list = Array.isArray(mods) ? mods : [];
+    const isAll = list.includes('*');
+    document.querySelectorAll('.u-mod-cb').forEach(cb => {
+        cb.checked = isAll || list.includes(cb.value);
+    });
+    updateUserAccessCounter();
+}
+
+function applyRoleAccessToUserForm() {
+    const sel = document.getElementById('uRoleId');
+    if (!sel) return;
+    const roleId = String(sel.value || '');
+    if (!roleId || !ROLE_REGISTRY[roleId]) {
+        setUserModuleCheckboxes([]);
+        return;
+    }
+    setUserModuleCheckboxes(ROLE_REGISTRY[roleId].modules || []);
+}
+
+function openUserModal() {
+    document.getElementById('userModalTitle').innerHTML = '<i class="fa-solid fa-user-plus"></i> Add ERP User';
+    document.getElementById('uProfileId').value = '';
+    document.getElementById('uUsername').value = '';
+    document.getElementById('uFullName').value = '';
+    document.getElementById('uRoleId').value = '';
+    document.getElementById('uDeptId').value = '';
+    populateSectionAndEmployeeDropdowns('', '', '');
+    document.getElementById('uPhone').value = '';
+    document.getElementById('uEmail').value = '';
+    document.getElementById('uPassword').required = true;
+    document.getElementById('uPassLabel').textContent = 'Password *';
+    resetUserPasswordInput('Enter strong password');
+    document.getElementById('uIsActive').checked = true;
+    document.getElementById('uSendEmail').checked = true;
+    setUserModuleCheckboxes([]);
+    openModal('userModal');
+}
+
+function editUserModal(pid, username, fullName, email, phone, roleId, deptId, isActive) {
+    const prof = USER_PROFILE_REGISTRY[String(pid)] || {};
+    const finalDeptId = prof.department_id || deptId || '';
+    const finalSecId = prof.section_id || '';
+    const finalEmpId = prof.employee_id || '';
+
+    document.getElementById('userModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit ERP User';
+    document.getElementById('uProfileId').value = prof.id || pid || '';
+    document.getElementById('uUsername').value = prof.username || username || '';
+    document.getElementById('uFullName').value = prof.full_name || fullName || '';
+    document.getElementById('uEmail').value = prof.email || email || '';
+    document.getElementById('uPhone').value = prof.phone || phone || '';
+    document.getElementById('uRoleId').value = prof.role_id || roleId || '';
+    document.getElementById('uDeptId').value = finalDeptId;
+    populateSectionAndEmployeeDropdowns(finalDeptId, finalSecId, finalEmpId);
+    document.getElementById('uPassword').required = false;
+    document.getElementById('uPassLabel').textContent = 'New Password (leave blank to keep)';
+    resetUserPasswordInput('Enter new password (optional)');
+    document.getElementById('uIsActive').checked = (typeof prof.is_active === 'boolean') ? prof.is_active : (isActive === 'true');
+    document.getElementById('uSendEmail').checked = false;
+
+    if (Array.isArray(prof.custom_modules) && prof.custom_modules.length > 0) {
+        setUserModuleCheckboxes(prof.custom_modules);
+    } else {
+        applyRoleAccessToUserForm();
+    }
+    openModal('userModal');
+}
+
+function openRoleModal() {
+    document.getElementById('roleModalTitle').innerHTML = '<i class="fa-solid fa-user-shield"></i> Create Role';
+    document.getElementById('rRoleId').value = '';
+    document.getElementById('rName').value = '';
+    document.getElementById('rDesc').value = '';
+    document.querySelectorAll('.r-mod-cb').forEach(cb => cb.checked = false);
+    document.querySelectorAll('.r-cr-cb').forEach(cb => cb.checked = false);
+    document.getElementById('rCanView').checked = true;
+    document.getElementById('rCanEdit').checked = false;
+    document.getElementById('rCanArchive').checked = false;
+    document.getElementById('rCanExport').checked = false;
+    document.getElementById('rCanManageUsers').checked = false;
+    openModal('roleModal');
+}
+
+function editRoleModal(roleId) {
+    const r = ROLE_REGISTRY[String(roleId)];
+    if (!r) return;
+
+    document.getElementById('roleModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Role';
+    document.getElementById('rRoleId').value = r.id;
+    document.getElementById('rName').value = r.name;
+    document.getElementById('rDesc').value = r.description;
+
+    const mods = Array.isArray(r.modules) ? r.modules : [];
+    const crs = Array.isArray(r.creatable_roles) ? r.creatable_roles : [];
+
+    document.querySelectorAll('.r-mod-cb').forEach(cb => {
+        cb.checked = mods.includes('*') || mods.includes(cb.value);
+    });
+    document.querySelectorAll('.r-cr-cb').forEach(cb => {
+        cb.checked = crs.map(Number).includes(Number(cb.value));
+    });
+
+    document.getElementById('rCanView').checked = true;
+    document.getElementById('rCanEdit').checked = Boolean(r.can_edit);
+    document.getElementById('rCanArchive').checked = Boolean(r.can_archive);
+    document.getElementById('rCanExport').checked = Boolean(r.can_export);
+    document.getElementById('rCanManageUsers').checked = Boolean(r.can_manage_users);
+    openModal('roleModal');
+}
+</script>
+{% endblock %}

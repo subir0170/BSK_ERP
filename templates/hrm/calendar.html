@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}HR Calendar | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Interactive HR &amp; Leave Calendar{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<style>
+    .cal-legend { display: flex; flex-wrap: wrap; gap: 8px; }
+    .legend-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .legend-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .lp-off { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+    .lp-approved { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .lp-pending { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+    .lp-holiday { background: #F5F3FF; color: #6D28D9; border: 1px solid #DDD6FE; }
+    .lp-event { background: #F0F9FF; color: #0369A1; border: 1px solid #BAE6FD; }
+    .lp-bday { background: #FDF2F8; color: #BE185D; border: 1px solid #FBCFE8; }
+
+    .cal-filter-strip {
+        display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
+        padding: 12px 16px; background: #F8FAFC; border-bottom: 1px solid var(--border); align-items: end;
+    }
+    .detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .detail-row:last-child { border-bottom: none; }
+
+    {% for off_short in weekly_off_shorts %}
+    .fc .fc-col-header-cell.fc-day-{{ off_short }} { background: #FEE2E2 !important; }
+    .fc .fc-col-header-cell.fc-day-{{ off_short }} .fc-col-header-cell-cushion { color: #B91C1C !important; }
+    .fc .fc-daygrid-day.fc-day-{{ off_short }} { background: #FEF2F2 !important; }
+    .fc .fc-daygrid-day.fc-day-{{ off_short }} .fc-daygrid-day-number { color: #DC2626 !important; font-weight: 800 !important; }
+    {% endfor %}
+
+    @media (max-width: 1100px) { .cal-filter-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .cal-filter-strip { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Interactive HR Calendar</h2>
+        <p class="page-header-sub">View leaves, public holidays, weekly off days, birthdays &amp; company HR events.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{% url 'hrm:excel_export' 'calendar' %}" class="btn btn-excel"><i class="fa-solid fa-file-excel"></i> Export (.xlsx)</a>
+        {% if can_manage_hr %}
+        <button type="button" class="btn btn-primary" onclick="openAddEventModal('')"><i class="fa-solid fa-calendar-plus"></i> Add HR Event</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <div class="cal-legend">
+            <span class="legend-pill lp-off"><span class="legend-dot" style="background:#DC2626;"></span> Weekly Off: {{ weekly_off_day }}</span>
+            <span class="legend-pill lp-approved"><span class="legend-dot" style="background:#059669;"></span> Approved Leave</span>
+            <span class="legend-pill lp-pending"><span class="legend-dot" style="background:#D97706;"></span> Pending Leave</span>
+            <span class="legend-pill lp-holiday"><span class="legend-dot" style="background:#7C3AED;"></span> Holiday</span>
+            <span class="legend-pill lp-event"><span class="legend-dot" style="background:#0284C7;"></span> HR Event</span>
+            <span class="legend-pill lp-bday"><span class="legend-dot" style="background:#EC4899;"></span> Birthday</span>
+        </div>
+    </div>
+
+    <div class="cal-filter-strip">
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Department</label>
+            <select id="calDeptFilter" class="form-control" onchange="reloadHrCalendar()">
+                <option value="">All Departments</option>
+                {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Employee</label>
+            <select id="calEmpFilter" class="form-control" onchange="reloadHrCalendar()">
+                <option value="">All Employees</option>
+                {% for e in employees %}<option value="{{ e.pk }}">{{ e.employee_id }} - {{ e.full_name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Event Type</label>
+            <select id="calEventTypeFilter" class="form-control" onchange="reloadHrCalendar()">
+                <option value="">All Event Types</option>
+                <option value="LEAVE">Leaves</option>
+                <option value="HOLIDAY">Public Holidays</option>
+                <option value="BIRTHDAY">Birthdays</option>
+                {% for code, label in event_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Leave Type</label>
+            <select id="calLeaveTypeFilter" class="form-control" onchange="reloadHrCalendar()">
+                <option value="">All Leave Types</option>
+                {% for lt in leave_types %}<option value="{{ lt.pk }}">{{ lt.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+            <label class="form-label">Status</label>
+            <select id="calStatusFilter" class="form-control" onchange="reloadHrCalendar()">
+                <option value="">All Statuses</option>
+                <option value="APPROVED">Approved</option>
+                <option value="PENDING_MANAGER">Pending Manager</option>
+                <option value="PENDING_HR">Pending HR</option>
+                <option value="REJECTED">Rejected</option>
+            </select>
+        </div>
+        <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary" style="flex:1;" onclick="resetCalFilters()">Reset</button>
+            <button type="button" class="btn btn-primary" style="flex:1;" onclick="reloadHrCalendar()">Sync</button>
+        </div>
+    </div>
+
+    <div style="padding:16px;">
+        <div id="hrFullCalendar"></div>
+    </div>
+</div>
+
+<!-- Scheduled HR Events List -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-list-check"></i> Scheduled HR Calendar Events</h3>
+        {% if can_manage_hr %}
+        <button type="button" class="btn btn-primary" style="height:32px;font-size:12px;" onclick="openAddEventModal('')"><i class="fa-solid fa-plus"></i> Add Event</button>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr><th>Event Title</th><th>Category</th><th>Start &rarr; End Date</th><th>Department</th><th>Status</th><th class="col-actions">Action</th></tr>
+            </thead>
+            <tbody>
+                {% for ev in hr_events %}
+                <tr>
+                    <td>
+                        <strong>{{ ev.title }}</strong>
+                        {% if ev.description %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ ev.description }}</div>{% endif %}
+                    </td>
+                    <td><span class="badge badge-info">{{ ev.get_event_type_display }}</span></td>
+                    <td>{{ ev.start_date|date:"d M Y" }} &rarr; {{ ev.end_date|date:"d M Y" }}</td>
+                    <td>{{ ev.department.name|default:"All Departments" }}</td>
+                    <td>
+                        <span class="badge {% if ev.is_cancelled %}badge-danger{% else %}badge-success{% endif %}">
+                            {% if ev.is_cancelled %}Cancelled{% else %}Scheduled{% endif %}
+                        </span>
+                    </td>
+                    <td class="col-actions">
+                        {% if can_manage_hr and not ev.is_cancelled %}
+                        <button type="button" class="btn-icon btn-icon-archive" onclick="cancelHrEvent({{ ev.pk }})"><i class="fa-solid fa-ban"></i> Cancel</button>
+                        {% else %}-{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:24px;">No HR calendar events scheduled yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add HR Event Modal -->
+<div class="erp-modal-backdrop" id="addEventPopup">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-calendar-plus"></i> Schedule HR Calendar Event</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('addEventPopup')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'hrm:hr_event_add' %}">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Event Title *</label>
+                    <input type="text" name="title" class="form-control" required placeholder="e.g. Fire Safety Training / Townhall">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Event Type</label>
+                    <select name="event_type" class="form-control">
+                        {% for code, label in event_types %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Start Date *</label>
+                        <input type="date" id="evStartDateInput" name="start_date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">End Date</label>
+                        <input type="date" id="evEndDateInput" name="end_date" class="form-control">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Department</label>
+                    <select name="department" class="form-control">
+                        <option value="">All Departments</option>
+                        {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Description / Notes</label>
+                    <input type="text" name="description" class="form-control" placeholder="Location, agenda, or remarks...">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('addEventPopup')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Event Details Modal -->
+<div class="erp-modal-backdrop" id="calDetailModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="calPopupTitle">Event Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('calDetailModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body" id="calPopupBody"></div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('calDetailModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+    let hrCalendarInstance = null;
+    const canManageHr = {% if can_manage_hr %}true{% else %}false{% endif %};
+
+    function openAddEventModal(prefillDate) {
+        if (prefillDate) {
+            document.getElementById('evStartDateInput').value = prefillDate;
+            document.getElementById('evEndDateInput').value = prefillDate;
+        }
+        openModal('addEventPopup');
+    }
+
+    function resetCalFilters() {
+        ['calDeptFilter', 'calEmpFilter', 'calEventTypeFilter', 'calLeaveTypeFilter', 'calStatusFilter'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
+        reloadHrCalendar();
+    }
+
+    function buildCalEventsUrl() {
+        const params = new URLSearchParams({
+            dept: document.getElementById('calDeptFilter').value,
+            employee: document.getElementById('calEmpFilter').value,
+            event_type: document.getElementById('calEventTypeFilter').value,
+            leave_type: document.getElementById('calLeaveTypeFilter').value,
+            status: document.getElementById('calStatusFilter').value,
+        });
+        return "{% url 'hrm:calendar_events_api' %}?" + params.toString();
+    }
+
+    function reloadHrCalendar() {
+        if (hrCalendarInstance) hrCalendarInstance.refetchEvents();
+    }
+
+    function cancelHrEvent(pk) {
+        if (!confirm('Are you sure you want to cancel this HR calendar event?')) return;
+        fetch(`/hrm/calendar/event/${pk}/cancel/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '{{ csrf_token }}' }
+        }).then(() => window.location.reload());
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const el = document.getElementById('hrFullCalendar');
+        hrCalendarInstance = new FullCalendar.Calendar(el, {
+            initialView: 'dayGridMonth',
+            height: 620,
+            dayMaxEvents: 3,
+            navLinks: true,
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth'
+            },
+            dateClick: function(info) {
+                if (canManageHr) openAddEventModal(info.dateStr);
+            },
+            events: function(info, successCallback, failureCallback) {
+                fetch(buildCalEventsUrl()).then(r => r.json()).then(successCallback).catch(failureCallback);
+            },
+            eventClick: function(info) {
+                const p = info.event.extendedProps || {};
+                document.getElementById('calPopupTitle').textContent = info.event.title;
+                let html = `<div class="detail-row"><strong>Category</strong><span>${p.category || '-'}</span></div>`;
+                if (p.employee) html += `<div class="detail-row"><strong>Employee</strong><span>${p.employee} (${p.department || '-'})</span></div>`;
+                if (p.leave_type) html += `<div class="detail-row"><strong>Leave Type</strong><span>${p.leave_type} (${p.days || 1} day/s)</span></div>`;
+                html += `<div class="detail-row"><strong>Status</strong><span class="badge badge-info">${p.status || '-'}</span></div>`;
+                if (p.details) html += `<div class="detail-row"><strong>Details</strong><span>${p.details}</span></div>`;
+                document.getElementById('calPopupBody').innerHTML = html;
+                openModal('calDetailModal');
+            }
+        });
+        hrCalendarInstance.render();
+    });
+</script>
+{% endblock %}

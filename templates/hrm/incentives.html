@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}Incentives | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Incentives Management{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .form-grid-4 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 600px) { .form-grid-4 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Incentives Management</h2>
+        <p class="page-header-sub">Auto-calculate Perfect Attendance incentives (0 Leave/Absent rule) or submit manual incentives.</p>
+    </div>
+    {% if can_manage_hr %}
+    <form method="post" action="{% url 'hrm:incentive_auto_generate' %}" style="display:flex; gap:8px; align-items:center;">
+        {% csrf_token %}
+        <input type="month" name="payroll_month" value="{{ current_month }}" class="form-control" style="height:36px;">
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Calculate Eligible</button>
+    </form>
+    {% endif %}
+</div>
+
+{% if can_manage_hr %}
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-gift"></i> {% if edit_obj %}Edit Incentive #{{ edit_obj.pk }}{% else %}Add Incentive (Requires HR Approval){% endif %}</h3>
+        {% if edit_obj %}<a href="{% url 'hrm:incentives' %}" class="btn btn-secondary" style="height:32px;font-size:12px;">Cancel Edit</a>{% endif %}
+    </div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% if edit_obj %}{% url 'hrm:incentive_edit' edit_obj.pk %}{% else %}{% url 'hrm:incentive_add' %}{% endif %}">
+            {% csrf_token %}
+            <div class="form-grid-4">
+                <div class="form-group">
+                    <label class="form-label">Employee *</label>
+                    <select name="employee" class="form-control" required>
+                        <option value="">-- Select Employee --</option>
+                        {% for e in employees %}<option value="{{ e.pk }}" {% if edit_obj and edit_obj.employee_id == e.pk %}selected{% endif %}>{{ e.employee_id }} - {{ e.full_name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Incentive Type *</label>
+                    <select name="incentive_type" class="form-control">
+                        <option value="PERFECT_ATTENDANCE" {% if edit_obj and edit_obj.incentive_type == 'PERFECT_ATTENDANCE' %}selected{% endif %}>Perfect Attendance</option>
+                        <option value="KPI" {% if edit_obj and edit_obj.incentive_type == 'KPI' %}selected{% endif %}>KPI-Based Incentive</option>
+                        <option value="PRODUCTION" {% if edit_obj and edit_obj.incentive_type == 'PRODUCTION' %}selected{% endif %}>Production Incentive</option>
+                        <option value="TARGET" {% if edit_obj and edit_obj.incentive_type == 'TARGET' %}selected{% endif %}>Target Achievement</option>
+                        <option value="QUALITY" {% if edit_obj and edit_obj.incentive_type == 'QUALITY' %}selected{% endif %}>Quality Incentive</option>
+                        <option value="SPECIAL" {% if edit_obj and edit_obj.incentive_type == 'SPECIAL' %}selected{% endif %}>Special Incentive</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Payroll Month (YYYY-MM) *</label>
+                    <input type="text" name="payroll_month" value="{% if edit_obj %}{{ edit_obj.payroll_month }}{% else %}{{ current_month }}{% endif %}" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Amount (৳) *</label>
+                    <input type="number" step="0.01" name="amount" value="{% if edit_obj %}{{ edit_obj.amount }}{% endif %}" class="form-control" required placeholder="e.g. 1500">
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1; margin-bottom:0;">
+                    <label class="form-label">Remarks</label>
+                    <input type="text" name="remarks" value="{% if edit_obj %}{{ edit_obj.remarks }}{% endif %}" class="form-control" placeholder="Reference / reason...">
+                </div>
+            </div>
+            <div style="text-align:right; margin-top:14px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> {% if edit_obj %}Update Incentive{% else %}Submit Incentive{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-list"></i> {% if show_archived %}Archived Incentives{% else %}Incentives List{% endif %}</h3>
+        <div class="card-header-right">
+            <a href="{% url 'hrm:excel_export' 'incentives' %}" class="btn btn-excel"><i class="fa-solid fa-file-excel"></i> Export (.xlsx)</a>
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-secondary" onclick="openModal('incImportModal')"><i class="fa-solid fa-file-import"></i> Import Excel</button>
+            {% endif %}
+            {% if show_archived %}
+                <a href="{% url 'hrm:incentives' %}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active</a>
+            {% else %}
+                <a href="{% url 'hrm:incentives' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead><tr><th>Employee</th><th>Type</th><th>Month</th><th>Amount</th><th>Status</th><th class="col-actions">Actions</th></tr></thead>
+            <tbody>
+                {% for inc in incentive_records %}
+                <tr>
+                    <td><span class="badge badge-info">{{ inc.employee.employee_id }}</span> <strong>{{ inc.employee.full_name }}</strong></td>
+                    <td><span class="badge badge-purple">{{ inc.get_incentive_type_display }}</span></td>
+                    <td>{{ inc.payroll_month }}</td>
+                    <td><strong style="color:#059669;">৳{{ inc.amount|floatformat:2 }}</strong></td>
+                    <td><span class="badge {% if inc.status == 'APPROVED' %}badge-success{% elif inc.status == 'REJECTED' %}badge-danger{% else %}badge-warning{% endif %}">{{ inc.get_status_display }}</span></td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view" onclick="openQuickView('Incentive Details', 'Employee: {{ inc.employee.full_name|escapejs }}<br>Type: {{ inc.get_incentive_type_display }}<br>Month: {{ inc.payroll_month }}<br>Amount: ৳{{ inc.amount }}<br>Remarks: {{ inc.remarks|default:'-'|escapejs }}')"><i class="fa-solid fa-eye"></i> View</button>
+                            {% if can_manage_hr %}
+                            <a href="{% url 'hrm:incentives' %}?edit={{ inc.pk }}" class="btn-icon btn-icon-edit"><i class="fa-solid fa-pen"></i> Edit</a>
+                            <form method="post" action="{% url 'hrm:incentive_archive' inc.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if show_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if show_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i> {% if show_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" style="text-align:center;color:var(--secondary-text);padding:24px;">No incentives found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="incImportModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title"><i class="fa-solid fa-file-excel" style="color:#059669;"></i> Import Incentives (Excel)</h3><button type="button" class="erp-modal-close" onclick="closeModal('incImportModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <form method="post" action="{% url 'hrm:excel_import' 'incentives' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;">Step 1: <a href="{% url 'hrm:excel_template' 'incentives' %}" style="color:var(--primary);font-weight:700;">Download Incentives Template (.xlsx)</a></p>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Select Excel File (.xlsx) *</label><input type="file" name="excel_file" accept=".xlsx" class="form-control" required></div>
+            </div>
+            <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('incImportModal')">Cancel</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="erp-modal-backdrop" id="quickViewModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header"><h3 class="erp-modal-title" id="qvTitle">Details</h3><button type="button" class="erp-modal-close" onclick="closeModal('quickViewModal')"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="erp-modal-body" id="qvBody" style="font-size:13.5px;line-height:1.7;"></div>
+        <div class="erp-modal-footer"><button type="button" class="btn btn-secondary" onclick="closeModal('quickViewModal')">Close</button></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openQuickView(title, html) {
+    document.getElementById('qvTitle').textContent = title;
+    document.getElementById('qvBody').innerHTML = html;
+    openModal('quickViewModal');
+}
+</script>
+{% endblock %}

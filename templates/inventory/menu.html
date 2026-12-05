@@ -1,0 +1,143 @@
+<style>
+    @keyframes invBarPopIn {
+        0% {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .inv-submenu-bar {
+        background-color: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;       /* Firefox */
+        -ms-overflow-style: none;    /* IE / Edge */
+        animation: invBarPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .inv-submenu-bar::-webkit-scrollbar {
+        display: none;               /* Chrome, Safari, Opera */
+    }
+
+    .inv-submenu-links {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .inv-submenu-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: var(--secondary-text);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.16s ease,
+                    color 0.16s ease,
+                    border-color 0.16s ease,
+                    box-shadow 0.18s ease;
+    }
+
+    .inv-submenu-pill i {
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .inv-submenu-pill:hover {
+            background-color: #F1F5F9;
+            color: var(--text);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        }
+
+        .inv-submenu-pill:hover i {
+            transform: scale(1.14) rotate(-5deg);
+            color: var(--primary);
+            opacity: 1;
+        }
+    }
+
+    .inv-submenu-pill:active {
+        transform: translateY(0) scale(0.99);
+    }
+
+    .inv-submenu-pill.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        font-weight: 600;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
+    }
+
+    .inv-submenu-pill.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .inv-submenu-bar,
+        .inv-submenu-pill,
+        .inv-submenu-pill i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    @media (max-width: 1024px) {
+        .inv-submenu-bar {
+            padding: 8px 12px;
+        }
+
+        .inv-submenu-pill {
+            padding: 7px 12px;
+            font-size: 12.5px;
+        }
+    }
+</style>
+
+<div class="inv-submenu-bar">
+    <div class="inv-submenu-links">
+        <a href="{% url 'inventory:dashboard' %}" class="inv-submenu-pill {% if active_tab == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Overview</span>
+        </a>
+        <a href="{% url 'inventory:products_materials' %}" class="inv-submenu-pill {% if active_tab == 'products_materials' %}active{% endif %}">
+            <i class="fa-solid fa-box-open"></i>
+            <span>Products &amp; Materials</span>
+        </a>
+        <a href="{% url 'inventory:categories_units' %}" class="inv-submenu-pill {% if active_tab == 'categories_units' %}active{% endif %}">
+            <i class="fa-solid fa-tags"></i>
+            <span>Categories &amp; Units</span>
+        </a>
+        <a href="{% url 'inventory:warehouses_stock' %}" class="inv-submenu-pill {% if active_tab == 'warehouses_stock' %}active{% endif %}">
+            <i class="fa-solid fa-warehouse"></i>
+            <span>Warehouses &amp; Stock</span>
+        </a>
+        <a href="{% url 'inventory:stock_movements_transfers' %}" class="inv-submenu-pill {% if active_tab == 'stock_movements_transfers' %}active{% endif %}">
+            <i class="fa-solid fa-right-left"></i>
+            <span>Movements &amp; Transfers</span>
+        </a>
+    </div>
+</div>

@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Expenses &amp; Tax | Accounting | BSK Bag ERP{% endblock %}
+{% block page_title %}Expenses, Inventory Loss &amp; BD VAT/Tax{% endblock %}
+
+{% block app_menu %}
+    {% include "accounting/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">
+            {% if show_archived %}Archived Expenses &amp; Tax Entries{% else %}Expenses, Inventory Loss &amp; BD VAT/Tax{% endif %}
+        </h2>
+        <p class="page-header-sub">Record operating expenses, damaged stock write-offs, and Bangladesh NBR VAT/AIT entries.</p>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        {% if show_archived %}
+            <a href="{% url 'accounting:expenses' %}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active Log</a>
+        {% else %}
+            <a href="{% url 'accounting:expenses' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+        {% endif %}
+        <button type="button" class="btn btn-primary" onclick="openExpModal()"><i class="fa-solid fa-plus"></i> Add Expense</button>
+        <button type="button" class="btn btn-danger" onclick="openModal('lossModal')"><i class="fa-solid fa-box-open"></i> Damaged Stock</button>
+        <button type="button" class="btn btn-dark" onclick="openModal('vatModal')"><i class="fa-solid fa-percent"></i> BD VAT/Tax</button>
+    </div>
+</div>
+
+{% include "accounting/_filter_bar.html" with export_tab="expenses" %}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-receipt"></i> Expense &amp; Tax Ledger</h3>
+        <div class="live-search-wrap">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="live-search-input" placeholder="Search voucher, item, ref..." oninput="liveFilterTable(this, 'expensesTable')">
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="expensesTable">
+            <thead>
+                <tr>
+                    <th>Date &amp; Voucher</th>
+                    <th>Type</th>
+                    <th>Item / Narration</th>
+                    <th>Debit / Credit</th>
+                    <th>Reference</th>
+                    <th>Amount</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ex in expense_entries %}
+                <tr>
+                    <td>
+                        <span class="badge badge-info">{{ ex.voucher_no }}</span>
+                        <div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ ex.entry_date|date:"d M Y" }}</div>
+                    </td>
+                    <td>
+                        <span class="badge {% if ex.entry_type == 'INVENTORY_LOSS' %}badge-danger{% elif ex.entry_type == 'VAT_TAX' %}badge-warning{% else %}badge-purple{% endif %}">
+                            {{ ex.get_entry_type_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <strong>{{ ex.item_name|default:"General Expense" }}</strong>
+                        <div style="font-size:11.5px;color:var(--secondary-text);">{{ ex.narration }}</div>
+                    </td>
+                    <td>
+                        {% for ln in ex.lines.all %}
+                        <div style="font-size:11.5px;">
+                            {% if ln.debit > 0 %}<strong style="color:#059669;">Dr:</strong>{% else %}<strong style="color:#DC2626;">Cr:</strong>{% endif %}
+                            {{ ln.account.name }}
+                        </div>
+                        {% endfor %}
+                    </td>
+                    <td>{{ ex.reference_no|default:"-" }}</td>
+                    <td><strong style="color:#DC2626;">৳{{ ex.total_debit|floatformat:2 }}</strong></td>
+                    <td class="col-actions">
+                        {% if not ex.is_auto_synced %}
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-edit"
+                                onclick="editExpModal('{{ ex.id }}','{{ ex.entry_date|date:"Y-m-d" }}','{{ ex.item_name|escapejs }}','{{ ex.dr_account_id }}','{{ ex.cr_account_id }}','{{ ex.total_debit }}','{{ ex.work_order_id|default:"" }}','{{ ex.reference_no|escapejs }}','{{ ex.narration|escapejs }}')">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </button>
+                            <form method="post" action="{% url 'accounting:archive_voucher' ex.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if ex.is_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if ex.is_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i>
+                                    {% if ex.is_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <span class="badge badge-success">Auto-Synced</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:24px;">No expense or tax records found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit Expense -->
+<div class="erp-modal-backdrop" id="expModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="expModalTitle"><i class="fa-solid fa-receipt"></i> Add Expense</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('expModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'accounting:create_voucher' %}">
+            {% csrf_token %}
+            <input type="hidden" name="voucher_id" id="expId">
+            <input type="hidden" name="voucher_type" value="PAYMENT">
+            <input type="hidden" name="next" value="{% url 'accounting:expenses' %}">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Item / Expense Name *</label><input type="text" name="item_name" id="expItem" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Date *</label><input type="date" name="entry_date" id="expDate" value="{{ today_str }}" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Expense Category *</label><select name="debit_account" id="expDr" class="form-control" required>{% for a in expense_accounts %}<option value="{{ a.id }}">[{{ a.code }}] {{ a.name }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Paid From *</label><select name="credit_account" id="expCr" class="form-control" required>{% for a in cash_bank_accounts %}<option value="{{ a.id }}">[{{ a.code }}] {{ a.name }}</option>{% endfor %}</select></div>
+                    <div class="form-group"><label class="form-label">Amount (৳) *</label><input type="number" step="0.01" name="amount" id="expAmt" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Work Order</label><select name="work_order" id="expWo" class="form-control"><option value="">-- General --</option>{% for w in all_work_orders %}<option value="{{ w.pk }}">{{ w.reference_id }}</option>{% endfor %}</select></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Reference</label><input type="text" name="reference" id="expRef" class="form-control"></div>
+                    <div class="form-group" style="margin-bottom:0;"><label class="form-label">Narration</label><input type="text" name="narration" id="expNar" class="form-control"></div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('expModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Expense</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Damaged Stock Loss -->
+<div class="erp-modal-backdrop" id="lossModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-box-open" style="color:var(--danger);"></i> Deduct Damaged Stock</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('lossModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'accounting:create_inventory_loss' %}">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div class="form-group"><label class="form-label">Material Name *</label><input type="text" name="item_name" class="form-control" required></div>
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Date *</label><input type="date" name="entry_date" value="{{ today_str }}" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Loss Value (৳) *</label><input type="number" step="0.01" name="amount" class="form-control" required></div>
+                </div>
+                <div class="form-group"><label class="form-label">Reason</label><select name="reason" class="form-control"><option>Damaged / Torn</option><option>Cutting Wastage</option><option>Shrinkage</option></select></div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Note</label><input type="text" name="note" class="form-control"></div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('lossModal')">Cancel</button>
+                <button type="submit" class="btn btn-danger">Record Write-Off</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: BD VAT/Tax -->
+<div class="erp-modal-backdrop" id="vatModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-percent"></i> Bangladesh VAT &amp; Tax (NBR) Entry</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('vatModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'accounting:create_vat_tax' %}">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group"><label class="form-label">Tax Type</label><select name="tax_type" class="form-control"><option value="VAT">VAT (Mushak)</option><option value="AIT_TAX">AIT / VDS / TDS</option></select></div>
+                    <div class="form-group"><label class="form-label">Date *</label><input type="date" name="entry_date" value="{{ today_str }}" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Taxable Base (৳)</label><input type="number" step="0.01" name="base_amount" id="vtBase" oninput="calcVat()" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Rate (%)</label><select name="vat_rate" id="vtRate" onchange="calcVat()" class="form-control"><option value="15">15%</option><option value="7.5">7.5%</option><option value="5">5%</option><option value="2">2%</option><option value="0">0%</option></select></div>
+                    <div class="form-group"><label class="form-label">Final Tax (৳) *</label><input type="number" step="0.01" name="tax_amount" id="vtAmt" class="form-control" required></div>
+                    <div class="form-group"><label class="form-label">Settlement</label><select name="payment_mode" class="form-control"><option value="PAYABLE">NBR Payable (Due)</option><option value="BANK">Paid via Bank</option><option value="CASH">Paid via Cash</option></select></div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;"><label class="form-label">Mushak / Challan #</label><input type="text" name="mushak_ref" class="form-control"></div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('vatModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Post VAT/Tax</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openExpModal() {
+    document.getElementById('expModalTitle').innerHTML = '<i class="fa-solid fa-receipt"></i> Add Expense';
+    document.getElementById('expId').value = '';
+    document.getElementById('expItem').value = '';
+    document.getElementById('expAmt').value = '';
+    document.getElementById('expRef').value = '';
+    document.getElementById('expNar').value = '';
+    openModal('expModal');
+}
+function editExpModal(id, dt, item, dr, cr, amt, wo, ref, nar) {
+    document.getElementById('expModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Expense Entry';
+    document.getElementById('expId').value = id;
+    document.getElementById('expDate').value = dt;
+    document.getElementById('expItem').value = item;
+    if (dr) document.getElementById('expDr').value = dr;
+    if (cr) document.getElementById('expCr').value = cr;
+    document.getElementById('expAmt').value = amt;
+    document.getElementById('expWo').value = wo;
+    document.getElementById('expRef').value = ref;
+    document.getElementById('expNar').value = nar;
+    openModal('expModal');
+}
+function calcVat() {
+    const b = parseFloat(document.getElementById('vtBase').value || 0);
+    const r = parseFloat(document.getElementById('vtRate').value || 0);
+    if (b > 0 && r > 0) document.getElementById('vtAmt').value = ((b * r) / 100).toFixed(2);
+}
+</script>
+{% endblock %}

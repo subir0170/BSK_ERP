@@ -1,0 +1,144 @@
+<style>
+    @keyframes salesBarPopIn {
+        0% {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.98);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .sales-submenu-bar {
+        background-color: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        animation: salesBarPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .sales-submenu-group {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .sales-submenu-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: var(--secondary-text);
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.16s ease,
+                    color 0.16s ease,
+                    border-color 0.16s ease,
+                    box-shadow 0.18s ease;
+    }
+
+    .sales-submenu-pill i {
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .sales-submenu-pill:hover {
+            background-color: #F1F5F9;
+            color: var(--text);
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        }
+
+        .sales-submenu-pill:hover i {
+            transform: scale(1.14) rotate(-5deg);
+            color: var(--primary);
+            opacity: 1;
+        }
+    }
+
+    .sales-submenu-pill:active {
+        transform: translateY(0) scale(0.99);
+    }
+
+    .sales-submenu-pill.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
+    }
+
+    .sales-submenu-pill.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .sales-submenu-bar,
+        .sales-submenu-pill,
+        .sales-submenu-pill i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */
+    @media (max-width: 1024px) {
+        .sales-submenu-bar {
+            padding: 8px 12px;
+        }
+
+        .sales-submenu-group {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;       /* Firefox */
+            -ms-overflow-style: none;    /* IE / Edge */
+            gap: 6px;
+        }
+
+        .sales-submenu-group::-webkit-scrollbar {
+            display: none;               /* Chrome, Safari, Opera */
+        }
+
+        .sales-submenu-pill {
+            padding: 7px 12px;
+            font-size: 12.5px;
+        }
+    }
+</style>
+
+<div class="sales-submenu-bar">
+    <div class="sales-submenu-group">
+        <a href="{% url 'sales:dashboard' %}" class="sales-submenu-pill {% if active_tab == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-chart-pie"></i><span>Overview</span>
+        </a>
+        <a href="{% url 'sales:customers_leads' %}" class="sales-submenu-pill {% if active_tab == 'customers_leads' %}active{% endif %}">
+            <i class="fa-solid fa-users"></i><span>Customers &amp; Leads</span>
+        </a>
+        <a href="{% url 'sales:designs_samples' %}" class="sales-submenu-pill {% if active_tab == 'designs_samples' %}active{% endif %}">
+            <i class="fa-solid fa-compass-drafting"></i><span>Bag Designs &amp; Samples</span>
+        </a>
+        <a href="{% url 'sales:quotations' %}" class="sales-submenu-pill {% if active_tab == 'quotations' %}active{% endif %}">
+            <i class="fa-solid fa-file-lines"></i><span>Quotations</span>
+        </a>
+        <a href="{% url 'sales:sales_orders_delivery' %}" class="sales-submenu-pill {% if active_tab == 'sales_orders_delivery' %}active{% endif %}">
+            <i class="fa-solid fa-bag-shopping"></i><span>Sales Orders &amp; Delivery</span>
+        </a>
+    </div>
+</div>

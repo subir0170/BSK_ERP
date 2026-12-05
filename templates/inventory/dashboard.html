@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Overview | BSK Bag ERP{% endblock %}
+{% block page_title %}Inventory Overview{% endblock %}
+
+{% block app_menu %}
+    {% include "inventory/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .modern-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+
+    .modern-kpi-card {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+
+    .mk-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--secondary-text);
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .mk-value {
+        font-size: 28px;
+        font-weight: 800;
+        margin: 4px 0 2px;
+        line-height: 1.2;
+    }
+
+    .mk-sub {
+        font-size: 12px;
+        color: var(--secondary-text);
+        font-weight: 500;
+    }
+
+    .mk-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+
+    .mk-green  .mk-value { color: #059669; }
+    .mk-green  .mk-icon  { background-color: #D1FAE5; color: #059669; }
+    .mk-purple .mk-value { color: #4F46E5; }
+    .mk-purple .mk-icon  { background-color: #E0E7FF; color: #4F46E5; }
+    .mk-blue   .mk-value { color: #0284C7; }
+    .mk-blue   .mk-icon  { background-color: #E0F2FE; color: #0284C7; }
+    .mk-amber  .mk-value { color: #D97706; }
+    .mk-amber  .mk-icon  { background-color: #FEF3C7; color: #D97706; }
+    .mk-red    .mk-value { color: #DC2626; }
+    .mk-red    .mk-icon  { background-color: #FEE2E2; color: #DC2626; }
+
+    .hub-link {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--purple);
+        text-decoration: none;
+    }
+    .hub-link:hover { text-decoration: underline; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Inventory &amp; Warehouse Overview</h2>
+        <p class="page-header-sub">Live bag products, raw materials, warehouse hubs, and stock health.</p>
+    </div>
+</div>
+
+<!-- Ultra-Modern Colorful KPI Grid -->
+<div class="modern-kpi-grid">
+    <div class="modern-kpi-card mk-green">
+        <div>
+            <div class="mk-label">Finished Products</div>
+            <div class="mk-value">{{ total_products }}</div>
+            <div class="mk-sub">Active Bag Catalog</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-purple">
+        <div>
+            <div class="mk-label">Raw Materials</div>
+            <div class="mk-value">{{ total_raw_materials }}</div>
+            <div class="mk-sub">Fabrics, Zippers &amp; Trims</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-layer-group"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-blue">
+        <div>
+            <div class="mk-label">Total Stock On Hand</div>
+            <div class="mk-value">{{ total_on_hand|floatformat:0 }}</div>
+            <div class="mk-sub">Across {{ total_warehouses }} Active Hubs</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-warehouse"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-amber">
+        <div>
+            <div class="mk-label">Reserved Stock</div>
+            <div class="mk-value">{{ total_reserved|floatformat:0 }}</div>
+            <div class="mk-sub">{{ total_locations }} Internal Locations</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-clock"></i></div>
+    </div>
+
+    <div class="modern-kpi-card mk-red">
+        <div>
+            <div class="mk-label">Low / Out of Stock</div>
+            <div class="mk-value">{{ low_stock_items|length }}</div>
+            <div class="mk-sub">Below Reorder Threshold</div>
+        </div>
+        <div class="mk-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    </div>
+</div>
+
+<!-- Active Warehouse Hubs -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-warehouse" style="color:#0284C7;"></i> Active Warehouse Hubs</h3>
+        <a href="{% url 'inventory:warehouses_stock' %}" class="hub-link">Manage Hubs &rarr;</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Warehouse Hub</th>
+                    <th>On Hand</th>
+                    <th>Reserved</th>
+                    <th class="col-actions">Available</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hub in warehouse_hubs %}
+                <tr>
+                    <td>
+                        <strong>{{ hub.warehouse.name }}</strong><br>
+                        <span style="font-size:11px;color:var(--secondary-text);">{{ hub.warehouse.reference_id }}</span>
+                    </td>
+                    <td><strong>{{ hub.on_hand|floatformat:2 }}</strong></td>
+                    <td style="color:var(--warning);font-weight:700;">{{ hub.reserved|floatformat:2 }}</td>
+                    <td class="col-actions">
+                        <span class="badge badge-success">{{ hub.available|floatformat:2 }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true">
+                    <td colspan="4" style="text-align:center;color:var(--secondary-text);padding:20px;">No active warehouses configured.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Low / Out of Stock Alerts -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-bell" style="color:var(--danger);"></i> Low / Out of Stock Alerts</h3>
+        <a href="{% url 'inventory:stock_movements_transfers' %}" class="hub-link" style="color:var(--danger);">Restock Now &rarr;</a>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Raw Material</th>
+                    <th>Category</th>
+                    <th>Reorder Level</th>
+                    <th class="col-actions">Available Stock</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in low_stock_items %}
+                <tr>
+                    <td>
+                        <strong>{{ row.item.name }}</strong><br>
+                        <span style="font-size:11px;color:var(--secondary-text);">{{ row.item.reference_id }}</span>
+                    </td>
+                    <td>{{ row.item.category.name }}</td>
+                    <td>{{ row.reorder_level|floatformat:2 }} {{ row.item.unit.short_code }}</td>
+                    <td class="col-actions">
+                        <span class="badge badge-danger">{{ row.current_stock|floatformat:2 }} {{ row.item.unit.short_code }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true">
+                    <td colspan="4" style="text-align:center;color:var(--success);font-weight:600;padding:22px;">
+                        <i class="fa-solid fa-circle-check"></i> All warehouse stock levels are healthy!
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Recent Stock Movements -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Stock Movements</h3>
+        <div class="card-header-right">
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" class="live-search-input" placeholder="Search recent movements..." oninput="liveFilterTable(this, 'dashMovementsTable')">
+            </div>
+            <a href="{% url 'inventory:stock_movements_transfers' %}" class="hub-link">View Full Ledger &rarr;</a>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="dashMovementsTable">
+            <thead>
+                <tr>
+                    <th>Date &amp; Time</th>
+                    <th>Movement</th>
+                    <th>Item</th>
+                    <th>Location</th>
+                    <th>Qty</th>
+                    <th class="col-actions">Balance After</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in recent_movements %}
+                <tr>
+                    <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        <span class="badge {% if m.movement_type == 'IN' or m.movement_type == 'TRANSFER_IN' %}badge-success{% elif m.movement_type == 'ADJUSTMENT' %}badge-info{% else %}badge-danger{% endif %}">
+                            {{ m.movement_type }}
+                        </span>
+                    </td>
+                    <td><strong>{% if m.item_type == 'PRODUCT' %}{{ m.product }}{% else %}{{ m.raw_material }}{% endif %}</strong></td>
+                    <td>{{ m.warehouse.reference_id }} / {{ m.internal_location.code }}</td>
+                    <td><strong>{{ m.quantity|floatformat:2 }}</strong></td>
+                    <td class="col-actions"><strong>{{ m.balance_after|floatformat:2 }}</strong></td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true">
+                    <td colspan="6" style="text-align:center;color:var(--secondary-text);padding:20px;">No stock movements recorded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

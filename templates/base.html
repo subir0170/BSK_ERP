@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}BSK Bag Manufacturing ERP{% endblock %}</title>
+
+    <!-- Prevent Sidebar Flash/Jump Before First Paint -->
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('bsk_sidebar_collapsed') === '1' && window.innerWidth > 1024) {
+                    document.documentElement.classList.add('sidebar-collapsed', 'sidebar-no-transition');
+                }
+            } catch (e) {}
+        })();
+    </script>
+
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- HTMX -->
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+
+    <style>
+        :root {
+            --primary: #2563EB;
+            --primary-dark: #1D4ED8;
+            --sidebar: #0F172A;
+            --secondary-sidebar: #1E293B;
+            --background: #F4F7FB;
+            --card: #FFFFFF;
+            --text: #0F172A;
+            --secondary-text: #64748B;
+            --border: #E2E8F0;
+            --success: #16A34A;
+            --warning: #D97706;
+            --danger: #DC2626;
+            --info: #0284C7;
+            --purple: #6366F1;
+            --sidebar-width: 248px;
+            --sidebar-mini-width: 72px;
+            --header-height: 60px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html.sidebar-no-transition .sidebar,
+        html.sidebar-no-transition .main-content {
+            transition: none !important;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--background);
+            color: var(--text);
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .erp-wrapper { display: flex; min-height: 100vh; width: 100%; }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--sidebar);
+            color: #F8FAFC;
+            position: fixed;
+            top: 0; left: 0; bottom: 0;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            transition: width 0.2s ease, transform 0.2s ease;
+            border-right: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .sidebar-brand {
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px 0 16px;
+            background-color: rgba(255, 255, 255, 0.03);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            font-weight: 800;
+            font-size: 15px;
+            letter-spacing: -0.2px;
+            white-space: nowrap;
+            overflow: hidden;
+            color: #FFFFFF;
+            gap: 8px;
+        }
+
+        .brand-logo-wrap {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .brand-badge-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background-color: var(--primary);
+            color: #FFFFFF;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .brand-text {
+            color: #FFFFFF;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-left: 10px;
+        }
+
+        .sidebar-rail-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 7px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background-color: rgba(255, 255, 255, 0.06);
+            color: #F8FAFC;
+            cursor: pointer;
+            font-size: 12px;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .sidebar-rail-btn:hover {
+            background-color: rgba(255, 255, 255, 0.14);
+            color: #38BDF8;
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+
+        .sidebar-close-btn {
+            display: none;
+            background: rgba(255, 255, 255, 0.08);
+            border: none;
+            color: #F8FAFC;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: visible;
+            padding: 10px 10px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .nav-section-title {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #94A3B8;
+            padding: 8px 10px 4px;
+            letter-spacing: 0.7px;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .nav-link {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 11px;
+            color: #F8FAFC;
+            text-decoration: none;
+            border-radius: 8px;
+            margin-bottom: 2px;
+            font-weight: 500;
+            font-size: 13px;
+            white-space: nowrap;
+            transition: background-color 0.16s ease, padding-left 0.16s ease;
+        }
+
+        .nav-link .nav-label {
+            color: #F8FAFC;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .coming-soon-pill {
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background-color: rgba(148, 163, 184, 0.16);
+            color: #E2E8F0;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            flex-shrink: 0;
+        }
+
+        .nav-link .nav-icon-box {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            color: #F8FAFC;
+            flex-shrink: 0;
+            transition: color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+        }
+
+        .nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            padding-left: 14px;
+            color: #F8FAFC;
+        }
+
+        .nav-link:hover .nav-icon-box {
+            transform: scale(1.1);
+        }
+
+        /* Only icon color changes per menu item */
+        .nav-item-dash:hover  .nav-icon-box, .nav-item-dash.active  .nav-icon-box { color: #38BDF8; background-color: rgba(56, 189, 248, 0.16); }
+        .nav-item-sales:hover .nav-icon-box, .nav-item-sales.active .nav-icon-box { color: #34D399; background-color: rgba(52, 211, 153, 0.16); }
+        .nav-item-proc:hover  .nav-icon-box, .nav-item-proc.active  .nav-icon-box { color: #FBBF24; background-color: rgba(251, 191, 36, 0.16); }
+        .nav-item-inv:hover   .nav-icon-box, .nav-item-inv.active   .nav-icon-box { color: #A78BFA; background-color: rgba(167, 139, 250, 0.16); }
+        .nav-item-mfg:hover   .nav-icon-box, .nav-item-mfg.active   .nav-icon-box { color: #FB7185; background-color: rgba(251, 113, 133, 0.16); }
+        .nav-item-ship:hover  .nav-icon-box, .nav-item-ship.active  .nav-icon-box { color: #2DD4BF; background-color: rgba(45, 212, 191, 0.16); }
+        .nav-item-acc:hover   .nav-icon-box, .nav-item-acc.active   .nav-icon-box { color: #60A5FA; background-color: rgba(96, 165, 250, 0.16); }
+        .nav-item-hrm:hover   .nav-icon-box, .nav-item-hrm.active   .nav-icon-box { color: #FDBA74; background-color: rgba(253, 186, 116, 0.16); }
+        .nav-item-user:hover  .nav-icon-box, .nav-item-user.active  .nav-icon-box { color: #C084FC; background-color: rgba(192, 132, 252, 0.16); }
+        .nav-item-bill:hover  .nav-icon-box, .nav-item-bill.active  .nav-icon-box { color: #FACC15; background-color: rgba(250, 204, 21, 0.16); }
+        .nav-item-audit:hover .nav-icon-box, .nav-item-audit.active .nav-icon-box { color: #F472B6; background-color: rgba(244, 114, 182, 0.16); }
+        .nav-item-set:hover   .nav-icon-box, .nav-item-set.active   .nav-icon-box { color: #93C5FD; background-color: rgba(147, 197, 253, 0.16); }
+
+        .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.1);
+            font-weight: 600;
+        }
+
+        .sidebar-footer-area {
+            margin-top: auto;
+            padding-top: 8px;
+            border-top: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .sidebar-logout-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: left;
+        }
+        .sidebar-logout-btn:hover {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #F8FAFC;
+        }
+        .sidebar-logout-btn:hover .nav-icon-box {
+            color: #F87171;
+            background-color: rgba(248, 113, 113, 0.16);
+        }
+
+        /* Mini Rail State (Desktop) */
+        html.sidebar-collapsed .sidebar {
+            width: var(--sidebar-mini-width);
+        }
+        html.sidebar-collapsed .brand-text,
+        html.sidebar-collapsed .nav-section-title,
+        html.sidebar-collapsed .nav-link .nav-label,
+        html.sidebar-collapsed .coming-soon-pill {
+            display: none;
+        }
+        html.sidebar-collapsed .sidebar-brand {
+            justify-content: center;
+            padding: 0;
+        }
+        html.sidebar-collapsed .brand-logo-wrap {
+            display: none;
+        }
+        html.sidebar-collapsed .nav-link {
+            justify-content: center;
+            padding: 8px;
+        }
+        html.sidebar-collapsed .nav-link:hover {
+            padding-left: 8px;
+        }
+        html.sidebar-collapsed .nav-link:hover::after {
+            content: attr(data-tooltip);
+            position: fixed;
+            left: calc(var(--sidebar-mini-width) + 8px);
+            background-color: #0F172A;
+            color: #FFFFFF;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            box-shadow: 0 6px 16px rgba(2, 6, 23, 0.25);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            z-index: 3000;
+            pointer-events: none;
+        }
+        html.sidebar-collapsed .main-content {
+            margin-left: var(--sidebar-mini-width);
+        }
+
+        /* Main Area */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            min-height: 100vh;
+            transition: margin-left 0.2s ease;
+        }
+
+        /* Top Header */
+        .top-header {
+            height: var(--header-height);
+            background-color: var(--card);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            position: sticky;
+            top: 0;
+            z-index: 900;
+        }
+
+        .header-left { display: flex; align-items: center; gap: 12px; }
+
+        .menu-toggle-btn {
+            display: none;
+            background: #F8FAFC;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 10px;
+            color: var(--text);
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .page-title { font-size: 15px; font-weight: 700; color: var(--text); }
+        .header-right { display: flex; align-items: center; gap: 12px; }
+        .user-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 13px;
+            background-color: #F8FAFC;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .user-badge i { color: var(--primary); font-size: 15px; }
+
+        /* Page Container */
+        .page-container {
+            padding: 22px 24px;
+            flex: 1;
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        /* Professional ERP Footer */
+        .erp-footer {
+            background-color: var(--card);
+            border-top: 1px solid var(--border);
+            padding: 14px 24px;
+            margin-top: auto;
+            width: 100%;
+        }
+        .erp-footer-inner {
+            max-width: 1440px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 12.5px;
+            color: var(--secondary-text);
+        }
+        .erp-footer-copy {
+            font-weight: 500;
+        }
+        .erp-footer-copy strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+        .erp-footer-dev {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 500;
+        }
+        .erp-footer-link {
+            color: var(--primary);
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: color 0.16s ease;
+        }
+        .erp-footer-link:hover {
+            color: var(--primary-dark);
+            text-decoration: underline;
+        }
+
+        /* Modern Page Header Row */
+        .page-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .page-header-title {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.3px;
+        }
+        .page-header-sub {
+            font-size: 13px;
+            color: var(--secondary-text);
+            margin-top: 2px;
+        }
+        .page-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* Modern Elevated Cards */
+        .card {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 18px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #F1F5F9;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .card-header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-title i { color: var(--primary); }
+
+        /* Live Search Input & Filter Select */
+        .live-search-wrap {
+            position: relative;
+            min-width: 220px;
+        }
+        .live-search-wrap i {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--secondary-text);
+            font-size: 13px;
+            pointer-events: none;
+        }
+        .live-search-input {
+            width: 100%;
+            height: 38px;
+            padding: 0 12px 0 34px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            color: var(--text);
+            background-color: #F8FAFC;
+            transition: all 0.15s ease;
+        }
+        .live-search-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #FFFFFF;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .filter-select {
+            height: 38px;
+            padding: 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+            background-color: #F8FAFC;
+            cursor: pointer;
+        }
+        .filter-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #FFFFFF;
+        }
+
+        /* Item Thumbnails */
+        .item-thumb {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            object-fit: cover;
+            border: 1px solid var(--border);
+            background-color: #F8FAFC;
+        }
+        .item-thumb-placeholder {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 1px dashed #CBD5E1;
+            background-color: #F8FAFC;
+            color: #94A3B8;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+        }
+
+        /* Modern Colorful Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            height: 38px;
+            padding: 0 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid transparent;
+            text-decoration: none;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .btn-primary { background-color: var(--primary); color: #FFFFFF; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-dark { background-color: #111827; color: #FFFFFF; }
+        .btn-dark:hover { background-color: #1F2937; }
+        .btn-success { background-color: var(--success); color: #FFFFFF; }
+        .btn-success:hover { background-color: #15803D; }
+        .btn-warning { background-color: var(--warning); color: #FFFFFF; }
+        .btn-warning:hover { background-color: #B45309; }
+        .btn-danger { background-color: var(--danger); color: #FFFFFF; }
+        .btn-danger:hover { background-color: #B91C1C; }
+        .btn-secondary { background-color: #FFFFFF; border-color: var(--border); color: var(--text); }
+        .btn-secondary:hover { background-color: #F8FAFC; }
+        .btn-excel { background-color: #F0FDF4; color: #15803D; border-color: #BBF7D0; }
+        .btn-excel:hover { background-color: #DCFCE7; }
+
+        /* Right-Aligned Action Buttons in Tables */
+        .col-actions {
+            text-align: right !important;
+            width: 1%;
+            white-space: nowrap;
+        }
+        .action-btns {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+        .btn-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            height: 30px;
+            padding: 0 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background-color: #FFFFFF;
+            color: var(--text);
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+        .btn-icon-view { color: var(--purple); border-color: #E0E7FF; background-color: #EEF2FF; }
+        .btn-icon-view:hover { background-color: #E0E7FF; }
+        .btn-icon-edit { color: var(--primary); border-color: #DBEAFE; background-color: #EFF6FF; }
+        .btn-icon-edit:hover { background-color: #DBEAFE; }
+        .btn-icon-archive { color: var(--danger); border-color: #FEE2E2; background-color: #FEF2F2; }
+        .btn-icon-archive:hover { background-color: #FEE2E2; }
+        .btn-icon-restore { color: var(--success); border-color: #DCFCE7; background-color: #F0FDF4; }
+        .btn-icon-restore:hover { background-color: #DCFCE7; }
+
+        /* Modern Pill Tabs */
+        .ui-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            overflow-x: auto;
+            padding: 6px;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+        .ui-tab-btn {
+            padding: 9px 16px;
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--secondary-text);
+            cursor: pointer;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.15s ease;
+        }
+        .ui-tab-btn:hover { background-color: #F1F5F9; color: var(--text); }
+        .ui-tab-btn.active { background-color: var(--primary); color: #FFFFFF; }
+        .ui-tab-pane { display: none; }
+        .ui-tab-pane.active { display: block; }
+
+        /* Forms */
+        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .form-group { margin-bottom: 14px; }
+        .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+        .form-control {
+            width: 100%;
+            height: 38px;
+            padding: 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13.5px;
+            color: var(--text);
+            background-color: #FFFFFF;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        input[type="file"].form-control { padding: 7px 10px; }
+        textarea.form-control { height: auto; padding: 10px 12px; min-height: 76px; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        .form-control[readonly] { background-color: #F1F5F9; color: var(--secondary-text); cursor: not-allowed; }
+        .field-error { color: var(--danger); font-size: 12px; margin-top: 4px; }
+
+        /* Universal Smart Searchable Dropdown */
+        .smart-dropdown { position: relative; width: 100%; }
+        .smart-dropdown-input-wrap { position: relative; display: flex; align-items: center; }
+        .smart-dropdown-search { padding-right: 34px; cursor: pointer; }
+        .smart-dropdown-search:focus { cursor: text; }
+        .smart-dropdown-icon { position: absolute; right: 12px; color: var(--secondary-text); pointer-events: none; font-size: 12px; }
+        .smart-dropdown-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0; right: 0;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 1600;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+        }
+        .smart-dropdown.open .smart-dropdown-menu { display: block; }
+        .smart-dropdown-item {
+            padding: 9px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            border-bottom: 1px solid #F1F5F9;
+            font-size: 13px;
+        }
+        .smart-dropdown-item:last-child { border-bottom: none; }
+        .smart-dropdown-item:hover, .smart-dropdown-item.highlighted { background-color: #EFF6FF; color: var(--primary-dark); }
+        .smart-dropdown-item-main { font-weight: 500; color: var(--text); }
+        .smart-dropdown-item-meta { font-size: 11px; font-weight: 600; color: var(--secondary-text); background-color: #F1F5F9; padding: 2px 6px; border-radius: 4px; }
+        .smart-dropdown-empty { padding: 12px; text-align: center; color: var(--secondary-text); font-size: 13px; }
+
+        /* Modern Tables */
+        .table-responsive { width: 100%; overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .data-table th, .data-table td {
+            padding: 12px 14px;
+            text-align: left;
+            border-bottom: 1px solid #F1F5F9;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+        .data-table th {
+            background-color: #F8FAFC;
+            font-weight: 700;
+            color: var(--secondary-text);
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+        .data-table tbody tr:hover { background-color: #F8FAFC; }
+
+        /* Status Badges */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .badge-success { background-color: #DCFCE7; color: #166534; }
+        .badge-warning { background-color: #FEF3C7; color: #92400E; }
+        .badge-danger  { background-color: #FEE2E2; color: #991B1B; }
+        .badge-info    { background-color: #E0F2FE; color: #075985; }
+        .badge-purple  { background-color: #EEF2FF; color: #4338CA; }
+
+        /* Reusable Popup Modal Dialog */
+        .erp-modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(2px);
+            z-index: 1500;
+            align-items: center;
+            justify-content: center;
+            padding: 20px 16px;
+        }
+        .erp-modal-backdrop.open { display: flex; }
+
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.97) translateY(4px); }
+            to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        @keyframes toastSlideInRight {
+            from { opacity: 0; transform: translateX(120%); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes toastSlideOutRight {
+            from { opacity: 1; transform: translateX(0); }
+            to   { opacity: 0; transform: translateX(120%); }
+        }
+
+        .erp-modal {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 680px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+            animation: modalPop 0.16s ease-out;
+        }
+        .erp-modal.erp-modal-sm { max-width: 440px; }
+
+        .erp-modal > form {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+        }
+
+        .erp-modal-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid #F1F5F9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            background-color: var(--card);
+        }
+        .erp-modal-title { font-size: 16px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; }
+        .erp-modal-close { background: none; border: none; font-size: 18px; color: var(--secondary-text); cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+        .erp-modal-close:hover { background-color: #F1F5F9; color: var(--text); }
+
+        .erp-modal-body {
+            padding: 20px 22px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            flex: 1;
+            min-height: 0;
+            background-color: var(--card);
+        }
+
+        .erp-modal-footer {
+            padding: 14px 22px;
+            border-top: 1px solid #F1F5F9;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            flex-shrink: 0;
+            background-color: #F8FAFC;
+        }
+
+        /* Center-Aligned Professional Confirmation Popup */
+        .confirm-modal-body {
+            padding: 28px 24px 20px;
+            text-align: center;
+            background-color: var(--card);
+        }
+        .confirm-icon-circle {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            margin: 0 auto 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .confirm-icon-danger  { background-color: #FEE2E2; color: var(--danger); }
+        .confirm-icon-success { background-color: #DCFCE7; color: var(--success); }
+        .confirm-icon-warning { background-color: #FEF3C7; color: var(--warning); }
+        .confirm-modal-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+        .confirm-modal-text {
+            font-size: 13.5px;
+            color: var(--secondary-text);
+            line-height: 1.6;
+        }
+        .confirm-modal-footer {
+            padding: 16px 24px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            background-color: var(--card);
+        }
+        .confirm-modal-footer .btn { min-width: 120px; }
+
+        /* View Details Grid */
+        .view-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .view-detail-item { background-color: #F8FAFC; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+        .view-detail-label { font-size: 11px; font-weight: 600; color: var(--secondary-text); text-transform: uppercase; margin-bottom: 2px; }
+        .view-detail-value { font-size: 13px; font-weight: 600; color: var(--text); word-break: break-word; }
+
+        /* Top-Right Slide-In & Slide-Out Toast Notifications */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2500;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+            width: calc(100% - 40px);
+            max-width: 420px;
+            pointer-events: none;
+        }
+
+        .toast {
+            pointer-events: auto;
+            width: 100%;
+            padding: 13px 18px;
+            border-radius: 10px;
+            background-color: #FFFFFF;
+            border: 1px solid var(--border);
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text);
+            animation: toastSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .toast.hiding {
+            animation: toastSlideOutRight 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
+        }
+        .toast-content { display: flex; align-items: center; gap: 10px; text-align: left; }
+        .toast-success { border-left: 5px solid var(--success); }
+        .toast-success .toast-icon { color: var(--success); font-size: 17px; }
+        .toast-error   { border-left: 5px solid var(--danger); }
+        .toast-error   .toast-icon { color: var(--danger); font-size: 17px; }
+        .toast-warning { border-left: 5px solid var(--warning); }
+        .toast-warning .toast-icon { color: var(--warning); font-size: 17px; }
+        .toast-info    { border-left: 5px solid var(--info); }
+        .toast-info    .toast-icon { color: var(--info); font-size: 17px; }
+
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.5); z-index: 950; }
+
+        @media (max-width: 1024px) {
+            .sidebar { transform: translateX(-100%); width: var(--sidebar-width) !important; }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-close-btn { display: inline-flex; align-items: center; justify-content: center; }
+            .sidebar-rail-btn { display: none; }
+            .sidebar-overlay.open { display: block; }
+            .main-content { margin-left: 0 !important; }
+            .menu-toggle-btn { display: inline-flex; }
+            .page-container { padding: 16px; }
+            .top-header { padding: 0 16px; }
+            .erp-footer { padding: 14px 16px; }
+        }
+        @media (max-width: 640px) {
+            .form-grid, .view-detail-grid { grid-template-columns: minmax(0, 1fr); }
+            .live-search-wrap { min-width: 100%; }
+            .toast-container { top: 14px; right: 14px; width: calc(100% - 28px); }
+            .erp-footer-inner {
+                flex-direction: column;
+                justify-content: center;
+                text-align: center;
+                gap: 6px;
+                font-size: 12px;
+            }
+        }
+    </style>
+
+    {% block extra_css %}{% endblock %}
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <div class="erp-wrapper">
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+        <aside class="sidebar" id="erpSidebar">
+            <div class="sidebar-brand">
+                <div class="brand-logo-wrap">
+                    <span class="brand-text">{{ erp_company.name|default:"ERP" }}</span>
+                </div>
+                <button type="button" class="sidebar-rail-btn" id="railToggleBtn" onclick="toggleSidebarRail()" title="Collapse / Expand Sidebar">
+                    <i class="fa-solid fa-angles-left" id="railToggleIcon"></i>
+                </button>
+                <button type="button" class="sidebar-close-btn" onclick="toggleSidebar()" aria-label="Close menu">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                {% if '*' in allowed_apps or 'dashboard' in allowed_apps %}
+                <div class="nav-section-title">Overview</div>
+                <a href="{% url 'core:dashboard_placeholder' %}"
+                   data-tooltip="Dashboard"
+                   class="nav-link nav-item-dash {% if active_app == 'dashboard' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-chart-line"></i></span>
+                    <span class="nav-label">Dashboard</span>
+                </a>
+                {% endif %}
+
+                {% if '*' in allowed_apps or 'sales' in allowed_apps or 'procurement' in allowed_apps or 'inventory' in allowed_apps or 'manufacturing' in allowed_apps or 'import_shipment' in allowed_apps %}
+                <div class="nav-section-title">Operations</div>
+                {% endif %}
+                {% if '*' in allowed_apps or 'sales' in allowed_apps %}
+                <a href="{% url 'sales:dashboard' %}"
+                   data-tooltip="Sales & Design"
+                   class="nav-link nav-item-sales {% if active_app == 'sales' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                    <span class="nav-label">Sales &amp; Design</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'procurement' in allowed_apps %}
+                <a href="{% url 'procurement:dashboard' %}"
+                   data-tooltip="Procurement"
+                   class="nav-link nav-item-proc {% if active_app == 'procurement' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-cart-shopping"></i></span>
+                    <span class="nav-label">Procurement</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'inventory' in allowed_apps %}
+                <a href="{% url 'inventory:dashboard' %}"
+                   data-tooltip="Inventory"
+                   class="nav-link nav-item-inv {% if active_app == 'inventory' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-boxes-stacked"></i></span>
+                    <span class="nav-label">Inventory</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'manufacturing' in allowed_apps %}
+                <a href="{% url 'manufacturing:dashboard' %}"
+                   data-tooltip="Manufacturing"
+                   class="nav-link nav-item-mfg {% if active_app == 'manufacturing' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-industry"></i></span>
+                    <span class="nav-label">Manufacturing</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'import_shipment' in allowed_apps %}
+                <a href="{% url 'import_shipment:dashboard' %}"
+                   data-tooltip="Import & Shipment"
+                   class="nav-link nav-item-ship {% if active_app == 'import_shipment' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-ship"></i></span>
+                    <span class="nav-label">Import &amp; Shipment</span>
+                </a>
+                {% endif %}
+
+                {% if '*' in allowed_apps or 'accounting' in allowed_apps or 'hrm' in allowed_apps %}
+                <div class="nav-section-title">Finance &amp; People</div>
+                {% endif %}
+                {% if '*' in allowed_apps or 'accounting' in allowed_apps %}
+                <a href="{% url 'accounting:dashboard' %}"
+                   data-tooltip="Accounting"
+                   class="nav-link nav-item-acc {% if active_app == 'accounting' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-calculator"></i></span>
+                    <span class="nav-label">Accounting</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'hrm' in allowed_apps %}
+                <a href="{% url 'hrm:dashboard' %}"
+                   data-tooltip="HRM & Payroll"
+                   class="nav-link nav-item-hrm {% if active_app == 'hrm' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-users-gear"></i></span>
+                    <span class="nav-label">HRM &amp; Payroll</span>
+                </a>
+                {% endif %}
+
+                {% if '*' in allowed_apps or 'user_role' in allowed_apps or 'audit_log' in allowed_apps or 'settings' in allowed_apps or can_manage_users_erp or is_super_admin_erp or is_admin_erp %}
+                <div class="nav-section-title">System</div>
+                {% endif %}
+                {% if '*' in allowed_apps or 'user_role' in allowed_apps or can_manage_users_erp %}
+                <a href="{% url 'core:user_role_management' %}"
+                   data-tooltip="User & Role"
+                   class="nav-link nav-item-user {% if active_app == 'core' and active_tab == 'user_role' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-user-shield"></i></span>
+                    <span class="nav-label">User &amp; Role</span>
+                </a>
+                {% endif %}
+                {% if is_super_admin_erp or is_admin_erp %}
+                <a href="{% url 'core:subscription_billing' %}"
+                   data-tooltip="Subscription & Billing"
+                   class="nav-link nav-item-bill {% if active_app == 'core' and active_tab == 'subscription_billing' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-file-invoice-dollar"></i></span>
+                    <span class="nav-label">Subscription &amp; Billing</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'audit_log' in allowed_apps %}
+                <a href="{% url 'core:audit_log' %}"
+                   data-tooltip="Audit Log"
+                   class="nav-link nav-item-audit {% if active_app == 'core' and active_tab == 'audit_log' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-clock-rotate-left"></i></span>
+                    <span class="nav-label">Audit Log</span>
+                </a>
+                {% endif %}
+                {% if '*' in allowed_apps or 'settings' in allowed_apps %}
+                <a href="{% url 'core:settings' %}"
+                   data-tooltip="Settings"
+                   class="nav-link nav-item-set {% if active_app == 'core' and active_tab == 'settings' %}active{% endif %}">
+                    <span class="nav-icon-box"><i class="fa-solid fa-gear"></i></span>
+                    <span class="nav-label">Settings</span>
+                </a>
+                {% endif %}
+
+                {% if request.user.is_authenticated %}
+                <div class="sidebar-footer-area">
+                    <form method="post" action="{% url 'core:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" data-tooltip="Logout" class="nav-link sidebar-logout-btn">
+                            <span class="nav-icon-box"><i class="fa-solid fa-right-from-bracket"></i></span>
+                            <span class="nav-label">Logout</span>
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <button type="button" class="menu-toggle-btn" onclick="toggleSidebar()" aria-label="Open menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h1 class="page-title">{% block page_title %}BSK Bag Manufacturing ERP{% endblock %}</h1>
+                </div>
+
+                <div class="header-right">
+                    {% if request.user.is_authenticated %}
+                    <span class="user-badge">
+                        <i class="fa-solid fa-circle-user"></i>
+                        <span>{{ request.user.username }}</span>
+                    </span>
+                    {% endif %}
+                </div>
+            </header>
+
+            {% block app_menu %}{% endblock %}
+
+            {% if messages %}
+            <div class="toast-container" id="toastContainer">
+                {% for message in messages %}
+                <div class="toast toast-{{ message.tags }}">
+                    <div class="toast-content">
+                        {% if 'success' in message.tags %}
+                            <i class="fa-solid fa-circle-check toast-icon"></i>
+                        {% elif 'error' in message.tags %}
+                            <i class="fa-solid fa-circle-xmark toast-icon"></i>
+                        {% elif 'warning' in message.tags %}
+                            <i class="fa-solid fa-triangle-exclamation toast-icon"></i>
+                        {% else %}
+                            <i class="fa-solid fa-circle-info toast-icon"></i>
+                        {% endif %}
+                        <span>{{ message }}</span>
+                    </div>
+                    <button type="button" onclick="dismissToast(this.parentElement)" style="background:none;border:none;cursor:pointer;color:var(--secondary-text);font-size:14px;">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <main class="page-container">
+                {% block content %}{% endblock %}
+            </main>
+
+            <footer class="erp-footer">
+                <div class="erp-footer-inner">
+                    <div class="erp-footer-copy">
+                        &copy; <span id="erpFooterYear">{% now "Y" %}</span> <strong>{{ erp_company.name|default:"BSK Bangladesh Ltd." }}</strong>. All rights reserved.
+                    </div>
+                    <div class="erp-footer-dev">
+                        <span>Developed by</span>
+                        <a href="https://dandditltd.com/" target="_blank" rel="noopener noreferrer" class="erp-footer-link">
+                            D&amp;D IT LTD <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:10px;"></i>
+                        </a>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <!-- ADMIN AUTO-POPUP BILLING NOTICE MODAL -->
+    {% if pending_billing_notice and is_admin_erp and not is_super_admin_erp %}
+    <div class="erp-modal-backdrop open" id="billingNoticeAutoModal">
+        <div class="erp-modal erp-modal-sm">
+            <div class="confirm-modal-body">
+                <div class="confirm-icon-circle confirm-icon-warning">
+                    <i class="fa-solid fa-bell"></i>
+                </div>
+                <h3 class="confirm-modal-title">{{ pending_billing_notice.title }}</h3>
+                <p class="confirm-modal-text" style="white-space:pre-line;">{{ pending_billing_notice.message }}</p>
+            </div>
+            <div class="confirm-modal-footer">
+                <a href="{% url 'core:subscription_billing' %}" class="btn btn-primary">
+                    <i class="fa-solid fa-file-invoice-dollar"></i> Payment Info
+                </a>
+                <form method="post" action="{% url 'core:billing_ack_notice' pending_billing_notice.id %}" style="margin:0;">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-secondary">Got It</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- UNIVERSAL EXCEL (.XLSX) IMPORT POPUP MODAL -->
+    <div class="erp-modal-backdrop" id="excelImportModal">
+        <div class="erp-modal erp-modal-sm">
+            <div class="erp-modal-header">
+                <h3 class="erp-modal-title" id="excelModalTitle"><i class="fa-solid fa-file-excel" style="color:#16A34A;"></i> Import from Excel (.xlsx)</h3>
+                <button type="button" class="erp-modal-close" onclick="closeModal('excelImportModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form method="post" id="excelImportForm" action="" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" id="excel_form_type" value="">
+                <div class="erp-modal-body">
+                    <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:12px;margin-bottom:14px;font-size:12.5px;color:#166534;">
+                        <strong>Step 1:</strong> Download the sample Excel template first so your column headers match automatically.<br>
+                        <a href="#" id="excelTemplateLink" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-weight:700;color:#15803D;text-decoration:underline;">
+                            <i class="fa-solid fa-download"></i> Download Sample Excel Template (.xlsx)
+                        </a>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="excel_file"><strong>Step 2:</strong> Choose Filled Excel File (.xlsx) *</label>
+                        <input type="file" id="excel_file" name="excel_file" class="form-control" accept=".xlsx" required>
+                    </div>
+                </div>
+                <div class="erp-modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('excelImportModal')">Cancel</button>
+                    <button type="submit" class="btn btn-success"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CENTER-ALIGNED PROFESSIONAL CONFIRMATION POPUP MODAL -->
+    <div class="erp-modal-backdrop" id="confirmActionModal">
+        <div class="erp-modal erp-modal-sm">
+            <form method="post" id="confirmActionForm" action="">
+                {% csrf_token %}
+                <input type="hidden" name="form_type" id="confirm_form_type" value="">
+                <input type="hidden" name="" id="confirm_id_input" value="">
+
+                <div class="confirm-modal-body">
+                    <div class="confirm-icon-circle confirm-icon-danger" id="confirmIconCircle">
+                        <i class="fa-solid fa-box-archive" id="confirmIconEl"></i>
+                    </div>
+                    <h3 class="confirm-modal-title" id="confirmModalTitle">Are you sure?</h3>
+                    <p class="confirm-modal-text" id="confirmModalMessage"></p>
+                </div>
+
+                <div class="confirm-modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('confirmActionModal')">Cancel</button>
+                    <button type="submit" class="btn btn-danger" id="confirmSubmitBtn">Yes, Confirm</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function syncRailIcon() {
+            const icon = document.getElementById('railToggleIcon');
+            if (!icon) return;
+            if (document.documentElement.classList.contains('sidebar-collapsed')) {
+                icon.className = 'fa-solid fa-angles-right';
+            } else {
+                icon.className = 'fa-solid fa-angles-left';
+            }
+        }
+
+        function toggleSidebarRail() {
+            document.documentElement.classList.remove('sidebar-no-transition');
+            document.documentElement.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem(
+                    'bsk_sidebar_collapsed',
+                    document.documentElement.classList.contains('sidebar-collapsed') ? '1' : '0'
+                );
+            } catch (e) {}
+            syncRailIcon();
+        }
+
+        function toggleSidebar() {
+            document.getElementById('erpSidebar').classList.toggle('open');
+            document.getElementById('sidebarOverlay').classList.toggle('open');
+        }
+
+        function dismissToast(toastEl) {
+            if (!toastEl || toastEl.dataset.closing === '1') return;
+            toastEl.dataset.closing = '1';
+            toastEl.classList.add('hiding');
+            setTimeout(() => toastEl.remove(), 280);
+        }
+
+        function initSmartDropdowns(root = document) {
+            const dropdowns = root.querySelectorAll('.smart-dropdown');
+            dropdowns.forEach(function (dropdown) {
+                if (dropdown.dataset.initialized === 'true') return;
+                dropdown.dataset.initialized = 'true';
+
+                const endpoint = dropdown.dataset.endpoint;
+                const hiddenInput = dropdown.querySelector('.smart-dropdown-value');
+                const searchInput = dropdown.querySelector('.smart-dropdown-search');
+                const menu = dropdown.querySelector('.smart-dropdown-menu');
+                let debounceTimer = null;
+                let highlightedIndex = -1;
+
+                function fetchOptions(queryText) {
+                    const url = endpoint + (endpoint.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(queryText || '');
+                    dropdown.classList.add('open');
+                    highlightedIndex = -1;
+                    htmx.ajax('GET', url, { target: menu, swap: 'innerHTML' });
+                }
+
+                function closeMenu() {
+                    dropdown.classList.remove('open');
+                    highlightedIndex = -1;
+                }
+
+                function selectItem(itemEl) {
+                    hiddenInput.value = itemEl.dataset.id;
+                    searchInput.value = itemEl.dataset.display;
+                    hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
+                    closeMenu();
+                }
+
+                function updateHighlight(items) {
+                    items.forEach(function (el, idx) {
+                        if (idx === highlightedIndex) {
+                            el.classList.add('highlighted');
+                            el.scrollIntoView({ block: 'nearest' });
+                        } else {
+                            el.classList.remove('highlighted');
+                        }
+                    });
+                }
+
+                searchInput.addEventListener('focus', function () { searchInput.select(); fetchOptions(''); });
+                searchInput.addEventListener('click', function () { if (!dropdown.classList.contains('open')) fetchOptions(''); });
+                searchInput.addEventListener('input', function () {
+                    hiddenInput.value = '';
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(function () { fetchOptions(searchInput.value.trim()); }, 220);
+                });
+
+                searchInput.addEventListener('keydown', function (e) {
+                    const items = menu.querySelectorAll('.smart-dropdown-item');
+                    if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        if (!dropdown.classList.contains('open')) { fetchOptions(searchInput.value.trim()); return; }
+                        if (items.length > 0) { highlightedIndex = (highlightedIndex + 1) % items.length; updateHighlight(items); }
+                    } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (items.length > 0) { highlightedIndex = (highlightedIndex - 1 + items.length) % items.length; updateHighlight(items); }
+                    } else if (e.key === 'Enter') {
+                        if (dropdown.classList.contains('open') && items.length > 0) {
+                            e.preventDefault();
+                            selectItem(items[highlightedIndex >= 0 ? highlightedIndex : 0]);
+                        }
+                    } else if (e.key === 'Escape') {
+                        closeMenu();
+                    }
+                });
+
+                menu.addEventListener('click', function (e) {
+                    const itemEl = e.target.closest('.smart-dropdown-item');
+                    if (itemEl) selectItem(itemEl);
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!dropdown.contains(e.target)) closeMenu();
+                });
+            });
+        }
+
+        function switchTab(tabGroup, tabId, btnEl) {
+            document.querySelectorAll('[data-tab-group="' + tabGroup + '"].ui-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('[data-tab-group="' + tabGroup + '"].ui-tab-pane').forEach(p => p.classList.remove('active'));
+            btnEl.classList.add('active');
+            const targetPane = document.getElementById(tabId);
+            if (targetPane) targetPane.classList.add('active');
+        }
+
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) { modal.classList.add('open'); initSmartDropdowns(modal); }
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) modal.classList.remove('open');
+        }
+
+        function openConfirmModal(opts) {
+            const titleText = (opts.title || 'Are you sure?').replace(/<[^>]*>?/gm, '').trim();
+            document.getElementById('confirmModalTitle').textContent = titleText;
+            document.getElementById('confirmModalMessage').textContent = opts.message || 'Do you want to proceed with this action?';
+            document.getElementById('confirmActionForm').action = opts.actionUrl;
+            document.getElementById('confirm_form_type').value = opts.formType;
+
+            const idInput = document.getElementById('confirm_id_input');
+            idInput.name = opts.idField;
+            idInput.value = opts.idValue;
+
+            const isRestore = (opts.btnClass === 'btn-success');
+            const iconCircle = document.getElementById('confirmIconCircle');
+            const iconEl = document.getElementById('confirmIconEl');
+            if (isRestore) {
+                iconCircle.className = 'confirm-icon-circle confirm-icon-success';
+                iconEl.className = 'fa-solid fa-rotate-left';
+            } else {
+                iconCircle.className = 'confirm-icon-circle confirm-icon-danger';
+                iconEl.className = 'fa-solid fa-box-archive';
+            }
+
+            const submitBtn = document.getElementById('confirmSubmitBtn');
+            submitBtn.className = 'btn ' + (opts.btnClass || 'btn-danger');
+            submitBtn.textContent = opts.btnText || 'Yes, Confirm';
+            openModal('confirmActionModal');
+        }
+
+        function liveFilterTable(inputEl, tableId) {
+            const query = (inputEl.value || '').toLowerCase().trim();
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            const rows = table.querySelectorAll('tbody tr');
+            rows.forEach(function (row) {
+                if (row.dataset.emptyRow === 'true') return;
+                const text = row.textContent.toLowerCase();
+                row.style.display = text.includes(query) ? '' : 'none';
+            });
+        }
+
+        function filterTableMulti(tableId, searchInputId, filterSelectId) {
+            const table = document.getElementById(tableId);
+            if (!table) return;
+            const searchEl = searchInputId ? document.getElementById(searchInputId) : null;
+            const filterEl = filterSelectId ? document.getElementById(filterSelectId) : null;
+
+            const query = searchEl ? (searchEl.value || '').toLowerCase().trim() : '';
+            const filterVal = filterEl ? (filterEl.value || '').toLowerCase().trim() : '';
+
+            const rows = table.querySelectorAll('tbody tr');
+            rows.forEach(function (row) {
+                if (row.dataset.emptyRow === 'true') return;
+                const text = row.textContent.toLowerCase();
+                const rowStatus = (row.dataset.filter || '').toLowerCase();
+
+                const matchesQuery = !query || text.includes(query);
+                const matchesFilter = !filterVal || rowStatus === filterVal || text.includes(filterVal);
+
+                row.style.display = (matchesQuery && matchesFilter) ? '' : 'none';
+            });
+        }
+
+        function openExcelImportModal(opts) {
+            document.getElementById('excelModalTitle').innerHTML = '<i class="fa-solid fa-file-excel" style="color:#16A34A;"></i> ' + (opts.title || 'Import Data (.xlsx)');
+            document.getElementById('excelImportForm').action = opts.actionUrl;
+            document.getElementById('excel_form_type').value = opts.formType;
+            document.getElementById('excelTemplateLink').href = opts.templateUrl;
+            document.getElementById('excel_file').value = '';
+            openModal('excelImportModal');
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.erp-modal-backdrop.open').forEach(m => m.classList.remove('open'));
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const footerYearEl = document.getElementById('erpFooterYear');
+            if (footerYearEl) {
+                footerYearEl.textContent = new Date().getFullYear();
+            }
+
+            syncRailIcon();
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                    document.documentElement.classList.remove('sidebar-no-transition');
+                });
+            });
+
+            initSmartDropdowns(document);
+            document.querySelectorAll('.toast').forEach(toast => {
+                setTimeout(() => dismissToast(toast), 5000);
+            });
+        });
+
+        document.body.addEventListener('htmx:afterSwap', function (evt) {
+            if (evt.detail && evt.detail.target) initSmartDropdowns(evt.detail.target);
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

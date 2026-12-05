@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Attendance | HRM & Payroll | BSK Bag ERP{% endblock %}
+{% block page_title %}Attendance Management{% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 768px) { .form-grid-3 { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Daily Attendance Management</h2>
+        <p class="page-header-sub">Record employee check-in/out times, auto-calculate late minutes &amp; overtime.</p>
+    </div>
+</div>
+
+<!-- Record / Edit Attendance Card -->
+<div class="card" style="margin-bottom:16px;">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fa-solid fa-fingerprint"></i>
+            {% if edit_obj %}Edit Attendance #{{ edit_obj.pk }}{% else %}Record Daily Attendance{% endif %}
+        </h3>
+        {% if edit_obj %}
+        <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}" class="btn btn-secondary" style="height:32px;font-size:12px;">Cancel Edit</a>
+        {% endif %}
+    </div>
+    <div style="padding:16px 18px;">
+        <form method="post" action="{% if edit_obj %}{% url 'hrm:attendance_edit' edit_obj.pk %}{% else %}{% url 'hrm:attendance_save' %}{% endif %}">
+            {% csrf_token %}
+            <div class="form-grid-3">
+                <div class="form-group">
+                    <label class="form-label">Employee *</label>
+                    <select name="employee" class="form-control" required>
+                        <option value="">-- Select Employee --</option>
+                        {% for e in employees %}
+                        <option value="{{ e.pk }}" {% if edit_obj and edit_obj.employee_id == e.pk %}selected{% endif %}>{{ e.employee_id }} - {{ e.full_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date *</label>
+                    <input type="date" name="date" value="{% if edit_obj %}{{ edit_obj.date|date:'Y-m-d' }}{% else %}{{ selected_date }}{% endif %}" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Status *</label>
+                    <select name="status" class="form-control">
+                        {% for code, label in att_statuses %}
+                        <option value="{{ code }}" {% if edit_obj and edit_obj.status == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Check-In</label>
+                    <input type="time" name="check_in" value="{% if edit_obj and edit_obj.check_in %}{{ edit_obj.check_in|time:'H:i' }}{% endif %}" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Check-Out</label>
+                    <input type="time" name="check_out" value="{% if edit_obj and edit_obj.check_out %}{{ edit_obj.check_out|time:'H:i' }}{% endif %}" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Remarks</label>
+                    <input type="text" name="remarks" value="{% if edit_obj %}{{ edit_obj.remarks }}{% endif %}" class="form-control" placeholder="Optional note">
+                </div>
+            </div>
+            <div style="text-align:right; margin-top:8px;">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-check"></i> {% if edit_obj %}Update Attendance{% else %}Save Attendance{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Attendance Log Table -->
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">
+            <i class="fa-solid fa-list-check"></i>
+            {% if show_archived %}Archived Attendance{% else %}Daily Attendance Log{% endif %} ({{ selected_date }})
+        </h3>
+        <div class="card-header-right">
+            <form method="get" style="display:flex; gap:6px; align-items:center;">
+                {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+                <input type="date" name="date" value="{{ selected_date }}" class="form-control" style="height:34px;">
+                <button type="submit" class="btn btn-secondary" style="height:34px;">Load</button>
+            </form>
+            <a href="{% url 'hrm:excel_export' 'attendance' %}" class="btn btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+            </a>
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-secondary" onclick="openModal('attImportModal')">
+                <i class="fa-solid fa-file-import"></i> Import Excel
+            </button>
+            {% endif %}
+            {% if show_archived %}
+                <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}" class="btn btn-secondary"><i class="fa-solid fa-list"></i> Active</a>
+            {% else %}
+                <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}&archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+            {% endif %}
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Check-In / Out</th>
+                    <th>Work Hrs</th>
+                    <th>Actual OT</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in attendances %}
+                <tr>
+                    <td><span class="badge badge-info">{{ a.employee.employee_id }}</span> <strong>{{ a.employee.full_name }}</strong></td>
+                    <td>{{ a.employee.department.name }}</td>
+                    <td>
+                        {{ a.check_in|default:"-" }} / {{ a.check_out|default:"-" }}
+                        {% if a.missing_checkout %}<span class="badge badge-danger">Missing Out</span>{% endif %}
+                        {% if a.is_late %}<span class="badge badge-warning">Late {{ a.late_minutes }}m</span>{% endif %}
+                    </td>
+                    <td>{{ a.working_hours }}h</td>
+                    <td><strong>{{ a.actual_ot_minutes }}m</strong></td>
+                    <td>
+                        <span class="badge {% if a.status == 'PRESENT' %}badge-success{% elif a.status == 'ABSENT' %}badge-danger{% else %}badge-info{% endif %}">
+                            {{ a.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <button type="button" class="btn-icon btn-icon-view"
+                                onclick="openQuickView('Attendance Details', 'Employee: {{ a.employee.full_name|escapejs }} ({{ a.employee.employee_id }})<br>Date: {{ a.date }}<br>Check-In: {{ a.check_in|default:'-' }} | Check-Out: {{ a.check_out|default:'-' }}<br>Status: {{ a.get_status_display }}<br>Remarks: {{ a.remarks|default:'-'|escapejs }}')">
+                                <i class="fa-solid fa-eye"></i> View
+                            </button>
+                            {% if can_manage_hr %}
+                            <a href="{% url 'hrm:attendance' %}?date={{ selected_date }}&edit={{ a.pk }}" class="btn-icon btn-icon-edit">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </a>
+                            <form method="post" action="{% url 'hrm:attendance_archive' a.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if show_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}">
+                                    <i class="fa-solid {% if show_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i>
+                                    {% if show_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:24px;">No attendance records found for {{ selected_date }}.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Import Modal -->
+<div class="erp-modal-backdrop" id="attImportModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-excel" style="color:#059669;"></i> Import Attendance (Excel)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('attImportModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'hrm:excel_import' 'attendance' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;">
+                    Step 1: <a href="{% url 'hrm:excel_template' 'attendance' %}" style="color:var(--primary);font-weight:700;">Download Attendance Template (.xlsx)</a>
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Select Excel File (.xlsx) *</label>
+                    <input type="file" name="excel_file" accept=".xlsx" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Import Mode</label>
+                    <select name="import_mode" class="form-control">
+                        <option value="NEW_AND_UPDATE">New + Update Existing</option>
+                        <option value="NEW_ONLY">New Records Only (Skip Duplicates)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('attImportModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Quick View Modal -->
+<div class="erp-modal-backdrop" id="quickViewModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="qvTitle">Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('quickViewModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body" id="qvBody" style="font-size:13.5px;line-height:1.7;"></div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('quickViewModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function openQuickView(title, html) {
+    document.getElementById('qvTitle').textContent = title;
+    document.getElementById('qvBody').innerHTML = html;
+    openModal('quickViewModal');
+}
+</script>
+{% endblock %}

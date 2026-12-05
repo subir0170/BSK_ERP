@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+
+{% block title %}Warehouses & Stock | Inventory | BSK Bag ERP{% endblock %}
+{% block page_title %}Warehouses &amp; Stock{% endblock %}
+
+{% block app_menu %}
+    {% include "inventory/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .clickable-row { cursor: pointer; transition: background-color 0.15s ease; }
+    .clickable-row:hover { background-color: #EFF6FF !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Warehouses, Locations &amp; Stock</h2>
+        <p class="page-header-sub">Manage warehouse hubs, internal storage racks, and export real-time stock balances to Excel (.xlsx).</p>
+    </div>
+</div>
+
+<div class="ui-tabs">
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'warehouses' %}active{% endif %}"
+            data-tab-group="wh_stock"
+            onclick="switchTab('wh_stock', 'tab-warehouses', this)">
+        <i class="fa-solid fa-warehouse"></i> Warehouses &amp; Locations ({{ warehouses.count }} / {{ locations.count }})
+    </button>
+    <button type="button"
+            class="ui-tab-btn {% if active_ui_tab == 'stock' %}active{% endif %}"
+            data-tab-group="wh_stock"
+            onclick="switchTab('wh_stock', 'tab-stock', this)">
+        <i class="fa-solid fa-boxes-stacked"></i> Live Stock Balances ({{ stock_records.count }})
+    </button>
+</div>
+
+<!-- TAB 1: Warehouses & Locations -->
+<div id="tab-warehouses" class="ui-tab-pane {% if active_ui_tab == 'warehouses' %}active{% endif %}" data-tab-group="wh_stock">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-building-circle-check"></i> Warehouses ({{ warehouses.count }})</h3>
+            <div class="card-header-right">
+                <select id="whStatusFilter" class="filter-select" onchange="filterTableMulti('warehousesTable', 'whSearchInput', 'whStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="whSearchInput" class="live-search-input" placeholder="Search warehouses..." oninput="filterTableMulti('warehousesTable', 'whSearchInput', 'whStatusFilter')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openAddWarehouseModal()">
+                    <i class="fa-solid fa-plus"></i> Add Warehouse
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="warehousesTable">
+                <thead>
+                    <tr>
+                        <th>Ref ID</th>
+                        <th>Warehouse Name</th>
+                        <th>Address / Floor</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for wh in warehouses %}
+                    <tr class="clickable-row" data-filter="{% if wh.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><span class="badge badge-info">{{ wh.reference_id }}</span></td>
+                        <td><strong>{{ wh.name }}</strong></td>
+                        <td>{{ wh.address|default:"-" }}</td>
+                        <td>
+                            {% if wh.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewWhLoc('Warehouse', '{{ wh.reference_id|escapejs }}', '{{ wh.name|escapejs }}', '{{ wh.address|escapejs }}', '{% if wh.is_active %}Active{% else %}Archived{% endif %}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditWarehouseModal('{{ wh.id }}', '{{ wh.reference_id|escapejs }}', '{{ wh.name|escapejs }}', '{{ wh.address|escapejs }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if wh.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Warehouse?',
+                                        message: 'Are you sure you want to archive warehouse {{ wh.reference_id|escapejs }} ({{ wh.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:warehouses_stock" %}',
+                                        formType: 'archive_warehouse',
+                                        idField: 'wh_id',
+                                        idValue: '{{ wh.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Warehouse?',
+                                        message: 'Are you sure you want to unarchive warehouse {{ wh.reference_id|escapejs }} ({{ wh.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:warehouses_stock" %}',
+                                        formType: 'unarchive_warehouse',
+                                        idField: 'wh_id',
+                                        idValue: '{{ wh.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;">No warehouses yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-location-dot"></i> Internal Locations / Racks ({{ locations.count }})</h3>
+            <div class="card-header-right">
+                <select id="locStatusFilter" class="filter-select" onchange="filterTableMulti('locationsTable', 'locSearchInput', 'locStatusFilter')">
+                    <option value="">All Status</option>
+                    <option value="active">Active Only</option>
+                    <option value="archived">Archived Only</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="locSearchInput" class="live-search-input" placeholder="Search locations, racks..." oninput="filterTableMulti('locationsTable', 'locSearchInput', 'locStatusFilter')">
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openAddLocationModal()">
+                    <i class="fa-solid fa-plus"></i> Add Location
+                </button>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="locationsTable">
+                <thead>
+                    <tr>
+                        <th>Warehouse</th>
+                        <th>Code</th>
+                        <th>Location Name</th>
+                        <th>Status</th>
+                        <th class="col-actions">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loc in locations %}
+                    <tr class="clickable-row" data-filter="{% if loc.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                        <td><span class="badge badge-info">{{ loc.warehouse.reference_id }}</span> {{ loc.warehouse.name }}</td>
+                        <td><strong>{{ loc.code }}</strong></td>
+                        <td>{{ loc.name }}</td>
+                        <td>
+                            {% if loc.is_active %}<span class="badge badge-success">Active</span>
+                            {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                        </td>
+                        <td class="col-actions">
+                            <div class="action-btns">
+                                <button type="button" class="btn-icon btn-icon-view"
+                                    onclick="viewWhLoc('Internal Location', '{{ loc.code|escapejs }}', '{{ loc.name|escapejs }}', '{{ loc.warehouse|escapejs }} — {{ loc.description|escapejs }}', '{% if loc.is_active %}Active{% else %}Archived{% endif %}')">
+                                    <i class="fa-solid fa-eye"></i> View
+                                </button>
+                                <button type="button" class="btn-icon btn-icon-edit"
+                                    onclick="openEditLocationModal('{{ loc.id }}', '{{ loc.warehouse.id }}', '{{ loc.warehouse|escapejs }}', '{{ loc.code|escapejs }}', '{{ loc.name|escapejs }}', '{{ loc.description|escapejs }}')">
+                                    <i class="fa-solid fa-pen"></i> Edit
+                                </button>
+                                {% if loc.is_active %}
+                                <button type="button" class="btn-icon btn-icon-archive"
+                                    onclick="openConfirmModal({
+                                        title: 'Archive Location?',
+                                        message: 'Are you sure you want to archive location {{ loc.code|escapejs }} ({{ loc.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:warehouses_stock" %}',
+                                        formType: 'archive_location',
+                                        idField: 'loc_id',
+                                        idValue: '{{ loc.id }}',
+                                        btnClass: 'btn-danger',
+                                        btnText: 'Yes, Archive'
+                                    })">
+                                    <i class="fa-solid fa-box-archive"></i> Archive
+                                </button>
+                                {% else %}
+                                <button type="button" class="btn-icon btn-icon-restore"
+                                    onclick="openConfirmModal({
+                                        title: 'Restore Location?',
+                                        message: 'Are you sure you want to unarchive location {{ loc.code|escapejs }} ({{ loc.name|escapejs }})?',
+                                        actionUrl: '{% url "inventory:warehouses_stock" %}',
+                                        formType: 'unarchive_location',
+                                        idField: 'loc_id',
+                                        idValue: '{{ loc.id }}',
+                                        btnClass: 'btn-success',
+                                        btnText: 'Yes, Restore'
+                                    })">
+                                    <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                </button>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;">No internal locations yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- TAB 2: Live Stock Balances -->
+<div id="tab-stock" class="ui-tab-pane {% if active_ui_tab == 'stock' %}active{% endif %}" data-tab-group="wh_stock">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-cubes"></i> Current Stock Balances (Read-Only)</h3>
+            <div class="card-header-right">
+                <select id="stockTypeFilter" class="filter-select" onchange="filterTableMulti('liveStockTable', 'stockSearchInput', 'stockTypeFilter')">
+                    <option value="">All Item Types</option>
+                    <option value="product">Finished Products</option>
+                    <option value="raw_material">Raw Materials</option>
+                </select>
+                <div class="live-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="stockSearchInput" class="live-search-input" placeholder="Search stock item, warehouse..." oninput="filterTableMulti('liveStockTable', 'stockSearchInput', 'stockTypeFilter')">
+                </div>
+                <a href="?export=stock" class="btn btn-excel">
+                    <i class="fa-solid fa-file-excel"></i> Export Stock (.xlsx)
+                </a>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table" id="liveStockTable">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Item</th>
+                        <th>Warehouse</th>
+                        <th>Location</th>
+                        <th>On Hand</th>
+                        <th>Reserved</th>
+                        <th>Unit</th>
+                        <th class="col-actions">Available</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in stock_records %}
+                    <tr data-filter="{{ s.item_type|lower }}">
+                        <td>
+                            {% if s.item_type == 'PRODUCT' %}<span class="badge badge-info">Product</span>
+                            {% else %}<span class="badge badge-warning">Raw Material</span>{% endif %}
+                        </td>
+                        <td><strong>{% if s.item_type == 'PRODUCT' %}{{ s.product }}{% else %}{{ s.raw_material }}{% endif %}</strong></td>
+                        <td>{{ s.warehouse.reference_id }}</td>
+                        <td>{{ s.internal_location.code }}</td>
+                        <td><strong>{{ s.quantity|floatformat:3 }}</strong></td>
+                        <td>{{ s.reserved_quantity|floatformat:3 }}</td>
+                        <td>{% if s.item_type == 'PRODUCT' %}{{ s.product.unit.short_code }}{% else %}{{ s.raw_material.unit.short_code }}{% endif %}</td>
+                        <td class="col-actions"><span class="badge badge-success">{{ s.available_quantity|floatformat:3 }}</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:24px;">No stock balances yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit Warehouse -->
+<div class="erp-modal-backdrop" id="warehouseModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="whModalTitle"><i class="fa-solid fa-warehouse"></i> Add Warehouse</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('warehouseModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:warehouses_stock' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="wh_form_type" value="add_warehouse">
+            <input type="hidden" name="wh_id" id="wh_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Reference ID</label>
+                    <input type="text" id="wh_ref_display" class="form-control" value="Auto-Generated (WH-XXX)" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="wh_name">Warehouse Name *</label>
+                    <input type="text" id="wh_name" name="wh_name" class="form-control" placeholder="e.g. Export Finished Goods Warehouse" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="wh_address">Address / Floor</label>
+                    <textarea id="wh_address" name="wh_address" class="form-control" placeholder="Building / Floor details"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('warehouseModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Warehouse</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add / Edit Internal Location -->
+<div class="erp-modal-backdrop" id="locationModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="locModalTitle"><i class="fa-solid fa-location-dot"></i> Add Internal Location</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('locationModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'inventory:warehouses_stock' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="loc_form_type" value="add_location">
+            <input type="hidden" name="loc_id" id="loc_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-group">
+                    <label class="form-label">Warehouse *</label>
+                    <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'warehouse' %}">
+                        <input type="hidden" name="warehouse_id" id="loc_wh_id" class="smart-dropdown-value">
+                        <div class="smart-dropdown-input-wrap">
+                            <input type="text" id="loc_wh_display" class="form-control smart-dropdown-search" placeholder="Search warehouse..." autocomplete="off">
+                            <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                        </div>
+                        <div class="smart-dropdown-menu"></div>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label" for="loc_code">Location Code *</label>
+                        <input type="text" id="loc_code" name="loc_code" class="form-control" placeholder="e.g. FAB-02" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="loc_name">Location Name *</label>
+                        <input type="text" id="loc_name" name="loc_name" class="form-control" placeholder="e.g. Nylon Fabric Rack B" required>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="loc_description">Notes</label>
+                    <textarea id="loc_description" name="loc_description" class="form-control" placeholder="Optional storage notes"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('locationModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Location</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: View Details -->
+<div class="erp-modal-backdrop" id="viewWhLocModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-circle-info"></i> Location / Warehouse Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewWhLocModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-detail-grid">
+                <div class="view-detail-item"><div class="view-detail-label">Type</div><div class="view-detail-value" id="vw_type"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Code / Ref ID</div><div class="view-detail-value" id="vw_ref"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Name</div><div class="view-detail-value" id="vw_name"></div></div>
+                <div class="view-detail-item"><div class="view-detail-label">Status</div><div class="view-detail-value" id="vw_status"></div></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label">Address / Notes</div>
+                <div class="view-detail-value" id="vw_desc" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewWhLocModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function openAddWarehouseModal() {
+        document.getElementById('whModalTitle').innerHTML = '<i class="fa-solid fa-warehouse"></i> Add Warehouse';
+        document.getElementById('wh_form_type').value = 'add_warehouse';
+        document.getElementById('wh_id').value = '';
+        document.getElementById('wh_ref_display').value = 'Auto-Generated (WH-XXX)';
+        document.getElementById('wh_name').value = '';
+        document.getElementById('wh_address').value = '';
+        openModal('warehouseModal');
+    }
+
+    function openEditWarehouseModal(id, ref, name, address) {
+        document.getElementById('whModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Warehouse (' + ref + ')';
+        document.getElementById('wh_form_type').value = 'edit_warehouse';
+        document.getElementById('wh_id').value = id;
+        document.getElementById('wh_ref_display').value = ref;
+        document.getElementById('wh_name').value = name;
+        document.getElementById('wh_address').value = address;
+        openModal('warehouseModal');
+    }
+
+    function openAddLocationModal() {
+        document.getElementById('locModalTitle').innerHTML = '<i class="fa-solid fa-location-dot"></i> Add Internal Location';
+        document.getElementById('loc_form_type').value = 'add_location';
+        document.getElementById('loc_id').value = '';
+        document.getElementById('loc_wh_id').value = '';
+        document.getElementById('loc_wh_display').value = '';
+        document.getElementById('loc_code').value = '';
+        document.getElementById('loc_name').value = '';
+        document.getElementById('loc_description').value = '';
+        openModal('locationModal');
+    }
+
+    function openEditLocationModal(id, whId, whName, code, name, desc) {
+        document.getElementById('locModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Location (' + code + ')';
+        document.getElementById('loc_form_type').value = 'edit_location';
+        document.getElementById('loc_id').value = id;
+        document.getElementById('loc_wh_id').value = whId;
+        document.getElementById('loc_wh_display').value = whName;
+        document.getElementById('loc_code').value = code;
+        document.getElementById('loc_name').value = name;
+        document.getElementById('loc_description').value = desc;
+        openModal('locationModal');
+    }
+
+    function viewWhLoc(type, ref, name, desc, status) {
+        document.getElementById('vw_type').textContent = type;
+        document.getElementById('vw_ref').textContent = ref;
+        document.getElementById('vw_name').textContent = name;
+        document.getElementById('vw_desc').textContent = desc || 'No details provided.';
+        document.getElementById('vw_status').textContent = status;
+        openModal('viewWhLocModal');
+    }
+</script>
+{% endblock %}

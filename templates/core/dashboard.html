@@ -1,0 +1,920 @@
+{% extends "base.html" %}
+
+{% block title %}Executive Dashboard | {{ erp_company.name|default:"ERP" }}{% endblock %}
+{% block page_title %}Executive Factory Control Center{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes gentleWave {
+        0%   { transform: rotate(0deg); }
+        12%  { transform: rotate(18deg); }
+        24%  { transform: rotate(-10deg); }
+        36%  { transform: rotate(14deg); }
+        48%  { transform: rotate(-6deg); }
+        60%  { transform: rotate(8deg); }
+        72%  { transform: rotate(0deg); }
+        100% { transform: rotate(0deg); }
+    }
+
+    @keyframes dashFadeUp {
+        0%   { opacity: 0; transform: translateY(8px); }
+        100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .exec-dashboard-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+        animation: dashFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* TOP HEADER BAR */
+    .overview-header-bar {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px 22px;
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .overview-header-info {
+        min-width: 0;
+        flex: 1 1 320px;
+    }
+    .overview-title {
+        font-size: 18px;
+        font-weight: 800;
+        color: var(--text);
+        letter-spacing: -0.25px;
+        margin: 0;
+        line-height: 1.3;
+    }
+    .overview-sub {
+        font-size: 13px;
+        color: var(--secondary-text);
+        margin: 4px 0 0;
+        line-height: 1.45;
+    }
+    .overview-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+    }
+    .overview-actions .btn {
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border-radius: 9px;
+        font-weight: 600;
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .overview-actions .btn:hover {
+            transform: translateY(-1.5px);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.10);
+        }
+    }
+
+    /* WELCOME BANNER */
+    .welcome-banner-card {
+        background: linear-gradient(125deg, #EEF2FF 0%, #E0F2FE 55%, #ECFDF5 100%);
+        color: #0F172A;
+        border: 1px solid #CBD5E1;
+        border-radius: 16px;
+        padding: 20px 26px;
+        margin-bottom: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+    }
+    .welcome-text-block {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .welcome-title {
+        font-size: 22px;
+        font-weight: 800;
+        color: #0F172A;
+        letter-spacing: -0.35px;
+        margin: 0 0 6px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        line-height: 1.25;
+    }
+
+    /* LARGER HAND ICON WITHOUT BACKGROUND BOX */
+    .wave-hand-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        padding: 0;
+        flex-shrink: 0;
+    }
+    .wave-hand-svg {
+        width: 32px;
+        height: 32px;
+        transform-origin: 72% 78%;
+        animation: gentleWave 2.4s ease-in-out infinite;
+        display: block;
+    }
+    .welcome-sub {
+        font-size: 13.5px;
+        color: #475569;
+        max-width: 660px;
+        line-height: 1.55;
+        margin: 0;
+    }
+
+    /* CENTER-ALIGNED LIVE CLOCK CONTAINER (NO EXTRA TEXT) */
+    .welcome-clock-box {
+        background-color: rgba(255, 255, 255, 0.88);
+        border: 1px solid #CBD5E1;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border-radius: 14px;
+        padding: 14px 24px;
+        min-width: 230px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .live-clock-time {
+        font-size: 22px;
+        font-weight: 800;
+        color: #0F172A;
+        letter-spacing: 0.4px;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        width: 100%;
+    }
+    .live-clock-date {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #475569;
+        margin-top: 4px;
+        text-align: center;
+        width: 100%;
+    }
+
+    /* 4-COLUMN KPI GRID ON PC */
+    .exec-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+    .exec-kpi-card {
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        text-decoration: none;
+        color: inherit;
+        cursor: pointer;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    box-shadow 0.18s ease,
+                    border-color 0.18s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .exec-kpi-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.07);
+            border-color: #93C5FD;
+        }
+    }
+    .exec-kpi-card:active {
+        transform: scale(0.99);
+    }
+    .ek-content {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .ek-label {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--secondary-text);
+        text-transform: uppercase;
+        letter-spacing: 0.45px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ek-value {
+        font-size: 20px;
+        font-weight: 800;
+        margin: 4px 0 3px;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        word-break: break-word;
+    }
+    .ek-value-unit {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--secondary-text);
+    }
+    .ek-sub {
+        font-size: 11.5px;
+        color: var(--secondary-text);
+        font-weight: 500;
+        line-height: 1.35;
+    }
+    .ek-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .ek-green  .ek-value { color: #059669; }
+    .ek-green  .ek-icon  { background-color: #D1FAE5; color: #059669; }
+    .ek-purple .ek-value { color: #4F46E5; }
+    .ek-purple .ek-icon  { background-color: #E0E7FF; color: #4F46E5; }
+    .ek-blue   .ek-value { color: #0284C7; }
+    .ek-blue   .ek-icon  { background-color: #E0F2FE; color: #0284C7; }
+    .ek-amber  .ek-value { color: #D97706; }
+    .ek-amber  .ek-icon  { background-color: #FEF3C7; color: #D97706; }
+    .ek-red    .ek-value { color: #DC2626; }
+    .ek-red    .ek-icon  { background-color: #FEE2E2; color: #DC2626; }
+    .ek-slate  .ek-value { color: #0F172A; }
+    .ek-slate  .ek-icon  { background-color: #F1F5F9; color: #334155; }
+    .ek-teal   .ek-value { color: #0D9488; }
+    .ek-teal   .ek-icon  { background-color: #CCFBF1; color: #0D9488; }
+    .ek-indigo .ek-value { color: #2563EB; }
+    .ek-indigo .ek-icon  { background-color: #DBEAFE; color: #2563EB; }
+    .ek-orange .ek-value { color: #EA580C; }
+    .ek-orange .ek-icon  { background-color: #FFEDD5; color: #EA580C; }
+
+    /* CHARTS & BOTTOM GRIDS */
+    .charts-main-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+        gap: 18px;
+        margin-bottom: 20px;
+    }
+    .bottom-ops-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 18px;
+    }
+    .exec-dashboard-wrap .card {
+        min-width: 0;
+        border-radius: 14px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    .exec-dashboard-wrap .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .exec-dashboard-wrap .card-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        line-height: 1.35;
+    }
+    .chart-canvas-wrap {
+        position: relative;
+        height: 270px;
+        width: 100%;
+        min-width: 0;
+    }
+    .chart-canvas-wrap.chart-sm {
+        height: 245px;
+    }
+    .trend-legend-pills {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 12px;
+        font-weight: 700;
+        flex-wrap: wrap;
+    }
+    .trend-pill-primary { color: #0EA5E9; display: inline-flex; align-items: center; gap: 6px; }
+    .trend-pill-avg { color: #64748B; display: inline-flex; align-items: center; gap: 6px; }
+    .line-swatch-solid { width: 16px; height: 3px; background: #0EA5E9; border-radius: 2px; display: inline-block; }
+    .line-swatch-dotted { width: 16px; border-top: 2.5px dotted #94A3B8; display: inline-block; }
+
+    .hub-link {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--primary);
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .hub-link:hover { text-decoration: underline; }
+
+    .exec-dashboard-wrap .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+    .exec-dashboard-wrap .table-responsive::-webkit-scrollbar {
+        display: none;
+    }
+    .exec-dashboard-wrap .data-table th,
+    .exec-dashboard-wrap .data-table td {
+        white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .exec-dashboard-wrap,
+        .wave-hand-svg,
+        .exec-kpi-card,
+        .overview-actions .btn {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* TABLET BREAKPOINT */
+    @media (max-width: 1200px) {
+        .exec-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .charts-main-grid,
+        .bottom-ops-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    /* MOBILE BREAKPOINT */
+    @media (max-width: 768px) {
+        .overview-header-bar {
+            padding: 14px 16px;
+            gap: 12px;
+        }
+        .overview-title {
+            font-size: 16px;
+        }
+        .overview-sub {
+            font-size: 12.5px;
+        }
+        .overview-actions {
+            width: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding-bottom: 2px;
+        }
+        .overview-actions::-webkit-scrollbar {
+            display: none;
+        }
+        .overview-actions .btn {
+            padding: 8px 13px;
+            font-size: 12.5px;
+        }
+
+        .welcome-banner-card {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 16px;
+            gap: 12px;
+        }
+        .welcome-title {
+            font-size: 18px;
+            gap: 8px;
+        }
+        .wave-hand-svg {
+            width: 26px;
+            height: 26px;
+        }
+        .welcome-sub {
+            font-size: 12.5px;
+        }
+
+        /* SMALLER COMPACT CLOCK BOX ON MOBILE */
+        .welcome-clock-box {
+            width: auto;
+            align-self: center;
+            min-width: 195px;
+            padding: 8px 16px;
+            border-radius: 11px;
+        }
+        .live-clock-time {
+            font-size: 15.5px;
+            letter-spacing: 0.3px;
+        }
+        .live-clock-date {
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        .exec-kpi-grid {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+        }
+        .exec-kpi-card {
+            padding: 15px 16px;
+        }
+        .ek-value {
+            font-size: 20px;
+        }
+        .ek-icon {
+            width: 44px;
+            height: 44px;
+            font-size: 17px;
+        }
+
+        .chart-canvas-wrap {
+            height: 235px;
+        }
+        .chart-canvas-wrap.chart-sm {
+            height: 220px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="exec-dashboard-wrap">
+
+    <!-- TOP CONTAINER: EXECUTIVE OVERVIEW HEADER & ACTION BUTTONS -->
+    <div class="overview-header-bar">
+        <div class="overview-header-info">
+            <h3 class="overview-title">{{ erp_company.name|default:"Company" }} &mdash; Executive Overview</h3>
+            <p class="overview-sub">Real-time operational metrics across Sales, Procurement, Inventory, Production Floor, Finance, and HRM.</p>
+        </div>
+        <div class="overview-actions">
+            <a href="{% url 'sales:dashboard' %}" class="btn btn-primary">
+                <i class="fa-solid fa-plus"></i> Sales &amp; Orders
+            </a>
+            <a href="{% url 'manufacturing:work_orders_production' %}" class="btn btn-dark">
+                <i class="fa-solid fa-industry"></i> Production Floor
+            </a>
+            <a href="{% url 'import_shipment:dashboard' %}" class="btn btn-secondary">
+                <i class="fa-solid fa-ship"></i> Export &amp; Dispatch
+            </a>
+        </div>
+    </div>
+
+    <!-- SECOND CONTAINER: WELCOME CARD WITH LARGE HAND (NO BG) & COMPACT CENTERED CLOCK -->
+    <div class="welcome-banner-card">
+        <div class="welcome-text-block">
+            <h2 class="welcome-title">
+                <span id="welcomeGreetingText">Good Morning</span>, {{ request.user.username|default:"Team" }}!
+                <span class="wave-hand-badge" aria-hidden="true">
+                    <svg class="wave-hand-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M25.6 14.3C24.7 13.9 23.7 14.3 23.3 15.2L21.5 19.3V8.2C21.5 7.2 20.7 6.4 19.7 6.4C18.7 6.4 17.9 7.2 17.9 8.2V17.4H17.3V6.2C17.3 5.2 16.5 4.4 15.5 4.4C14.5 4.4 13.7 5.2 13.7 6.2V17.4H13.1V8.4C13.1 7.4 12.3 6.6 11.3 6.6C10.3 6.6 9.5 7.4 9.5 8.4V18.4H8.9V12.2C8.9 11.2 8.1 10.4 7.1 10.4C6.1 10.4 5.3 11.2 5.3 12.2V22.8C5.3 28.1 9.6 32.4 14.9 32.4H18.4C22.4 32.4 25.9 29.8 27.1 26L29.6 18.1C30 17.1 29.5 16 28.5 15.6L25.6 14.3Z" fill="#FBBF24" stroke="#B45309" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M30.5 7.5C31.9 9.1 32.6 11.1 32.5 13.2" stroke="#D97706" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M3.5 15.5C2.8 17.2 2.7 19.1 3.2 20.9" stroke="#D97706" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                </span>
+            </h2>
+            <p class="welcome-sub">Welcome to your command center. Click any metric card below to jump directly into that department or live operational view.</p>
+        </div>
+
+        <div class="welcome-clock-box">
+            <div class="live-clock-time" id="liveClockTime">--:--:--</div>
+            <div class="live-clock-date" id="liveClockDate">Loading date...</div>
+        </div>
+    </div>
+
+    <!-- 4-PER-ROW EXECUTIVE KPI CARDS ON PC -->
+    <div class="exec-kpi-grid">
+        <a href="{% url 'sales:dashboard' %}" class="exec-kpi-card ek-green">
+            <div class="ek-content">
+                <div class="ek-label">Sales Order Revenue</div>
+                <div class="ek-value">{{ currency_symbol }}{{ total_sales_revenue|floatformat:0 }}</div>
+                <div class="ek-sub">{{ active_sales_orders }} Active Orders &bull; {{ open_leads }} Open Leads</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-sack-dollar"></i></div>
+        </a>
+
+        <a href="{% url 'manufacturing:work_orders_production' %}" class="exec-kpi-card ek-blue">
+            <div class="ek-content">
+                <div class="ek-label">Bags Produced (QC Pass)</div>
+                <div class="ek-value">{{ mfg_completed|floatformat:0 }} <span class="ek-value-unit">/ {{ mfg_target|floatformat:0 }}</span></div>
+                <div class="ek-sub">{{ active_work_orders }} Active WOs &bull; {{ mfg_damaged|floatformat:0 }} Damaged</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+        </a>
+
+        <a href="{% url 'manufacturing:work_orders_production' %}?tab=requests" class="exec-kpi-card ek-amber">
+            <div class="ek-content">
+                <div class="ek-label">Floor Material Approvals</div>
+                <div class="ek-value">{{ pending_floor_approvals }}</div>
+                <div class="ek-sub">Pending Admin / Floor Review</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-user-check"></i></div>
+        </a>
+
+        <a href="{% url 'procurement:dashboard' %}" class="exec-kpi-card ek-purple">
+            <div class="ek-content">
+                <div class="ek-label">Procurement &amp; PO Spend</div>
+                <div class="ek-value">{{ currency_symbol }}{{ total_po_spend|floatformat:0 }}</div>
+                <div class="ek-sub">{{ open_rfqs }} Open RFQs &bull; {{ open_pos }} Open POs</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-cart-shopping"></i></div>
+        </a>
+
+        <a href="{% url 'inventory:warehouses_stock' %}?tab=stock" class="exec-kpi-card ek-red">
+            <div class="ek-content">
+                <div class="ek-label">Low-Stock Raw Alerts</div>
+                <div class="ek-value">{{ low_stock_count }}</div>
+                <div class="ek-sub">Materials below reorder level</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </a>
+
+        <a href="{% url 'import_shipment:dashboard' %}" class="exec-kpi-card ek-slate">
+            <div class="ek-content">
+                <div class="ek-label">Export Invoiced &amp; Dispatch</div>
+                <div class="ek-value">{{ currency_symbol }}{{ total_export_invoiced|floatformat:0 }}</div>
+                <div class="ek-sub">{{ active_shipments }} Active Export Shipments</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-ship"></i></div>
+        </a>
+
+        <a href="{% url 'inventory:dashboard' %}" class="exec-kpi-card ek-teal">
+            <div class="ek-content">
+                <div class="ek-label">Total Warehouse Stock</div>
+                <div class="ek-value">{{ fg_stock_qty|floatformat:0 }} <span class="ek-value-unit">pcs FG</span></div>
+                <div class="ek-sub">Raw Materials: {{ rm_stock_qty|floatformat:0 }} units &rarr;</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-boxes-stacked"></i></div>
+        </a>
+
+        <a href="{% url 'accounting:dashboard' %}" class="exec-kpi-card ek-indigo">
+            <div class="ek-content">
+                <div class="ek-label">Accounting &amp; Finance</div>
+                <div class="ek-value">Ledger &amp; P&amp;L</div>
+                <div class="ek-sub">Vouchers, Cashflow &amp; Accounts &rarr;</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-calculator"></i></div>
+        </a>
+
+        <a href="{% url 'hrm:dashboard' %}" class="exec-kpi-card ek-orange">
+            <div class="ek-content">
+                <div class="ek-label">HRM &amp; Payroll Center</div>
+                <div class="ek-value">Staff &amp; Payroll</div>
+                <div class="ek-sub">Attendance, Leave &amp; Salary &rarr;</div>
+            </div>
+            <div class="ek-icon"><i class="fa-solid fa-users-gear"></i></div>
+        </a>
+    </div>
+
+    <!-- MODERN TREND LINE CHART (SOLID PRIMARY VS DOTTED AVERAGE) -->
+    <div class="card" style="margin-bottom:20px;">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-arrow-trend-up" style="color:#0EA5E9;"></i> Revenue Performance vs 6-Month Average Trend</h3>
+            <div class="trend-legend-pills">
+                <span class="trend-pill-primary"><span class="line-swatch-solid"></span> Sales Revenue</span>
+                <span class="trend-pill-avg"><span class="line-swatch-dotted"></span> Average Baseline</span>
+            </div>
+        </div>
+        <div class="chart-canvas-wrap">
+            <canvas id="modernTrendLineChart"></canvas>
+        </div>
+    </div>
+
+    <!-- GRAPHS ROW 1: MONTHLY SALES VS PROCUREMENT + PRODUCTION DOUGHNUT -->
+    <div class="charts-main-grid">
+        <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-chart-column"></i> Sales Orders vs Raw Material Purchasing (6-Month Trend)</h3>
+                <span class="badge badge-info">Live Financial Flow</span>
+            </div>
+            <div class="chart-canvas-wrap">
+                <canvas id="salesVsPurchaseChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-chart-pie"></i> Production Output &amp; QC Ratio</h3>
+                <a href="{% url 'manufacturing:dashboard' %}" class="hub-link">Floor Details &rarr;</a>
+            </div>
+            <div class="chart-canvas-wrap">
+                <canvas id="productionDoughnutChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- GRAPHS & ALERTS ROW 2: WAREHOUSE STOCK BAR CHART + LOW-STOCK ALERTS -->
+    <div class="bottom-ops-grid" style="margin-top:20px;">
+        <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-warehouse"></i> Warehouse Stock Distribution (FG vs Raw Materials)</h3>
+                <a href="{% url 'inventory:warehouses_stock' %}?tab=stock" class="hub-link">Live Stock &rarr;</a>
+            </div>
+            <div class="chart-canvas-wrap chart-sm">
+                <canvas id="warehouseStockChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-bell" style="color:var(--danger);"></i> Raw Material Reorder Alerts</h3>
+                <a href="{% url 'procurement:rfq_tenders' %}" class="hub-link">Start Vendor RFQ &rarr;</a>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Raw Material</th>
+                            <th>In Stock</th>
+                            <th>Alert Level</th>
+                            <th class="col-actions">Shortage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in low_stock_alerts %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.material.name }}</strong>
+                                <div style="font-size:11px;color:var(--secondary-text);">{{ item.material.reference_id }}</div>
+                            </td>
+                            <td><span class="badge badge-warning">{{ item.available|floatformat:2 }} {{ item.material.unit.short_code }}</span></td>
+                            <td>{{ item.reorder_level|floatformat:2 }} {{ item.material.unit.short_code }}</td>
+                            <td class="col-actions"><span class="badge badge-danger">-{{ item.shortage|floatformat:2 }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align:center;color:var(--success);padding:24px;font-weight:600;white-space:normal;">
+                                <i class="fa-solid fa-circle-check"></i> All raw materials are above reorder levels!
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- RECENT CROSS-APP AUDIT & ACTIVITY LOG -->
+    <div class="card" style="margin-top:20px;">
+        <div class="card-header">
+            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Live Factory &amp; ERP Activity Feed</h3>
+            <a href="{% url 'core:audit_log' %}" class="hub-link">Full Audit Log &rarr;</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Time</th>
+                        <th>User</th>
+                        <th>Action</th>
+                        <th>Module / Model</th>
+                        <th>Record Reference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in recent_audits %}
+                    <tr>
+                        <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                        <td><strong>{{ log.user.username|default:"System" }}</strong></td>
+                        <td><span class="badge badge-info">{{ log.action }}</span></td>
+                        <td>{{ log.model_name }}</td>
+                        <td>{{ log.object_repr }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" style="text-align:center;color:var(--secondary-text);padding:20px;white-space:normal;">No recent activity recorded yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    function updateLiveClockAndGreeting() {
+        const now = new Date();
+        const timeEl = document.getElementById('liveClockTime');
+        const dateEl = document.getElementById('liveClockDate');
+        const greetEl = document.getElementById('welcomeGreetingText');
+
+        if (timeEl) {
+            timeEl.textContent = now.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+        }
+        if (dateEl) {
+            dateEl.textContent = now.toLocaleDateString([], {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric'
+            });
+        }
+
+        const hr = now.getHours();
+        let greeting = 'Good Morning';
+        if (hr >= 12 && hr < 18) {
+            greeting = 'Good Afternoon';
+        } else if (hr >= 18 || hr < 5) {
+            greeting = 'Good Night';
+        }
+
+        if (greetEl) greetEl.textContent = greeting;
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        updateLiveClockAndGreeting();
+        setInterval(updateLiveClockAndGreeting, 1000);
+
+        const data = JSON.parse('{{ chart_payload_json|escapejs }}');
+
+        // Modern Dual-Line Chart (Solid Blue Primary vs Dotted Slate Average)
+        const ctxTrend = document.getElementById('modernTrendLineChart');
+        if (ctxTrend) {
+            const salesArr = data.sales_series || [];
+            const poArr = data.po_series || [];
+            const avgSeries = salesArr.map((val, idx) => {
+                const poVal = poArr[idx] || 0;
+                return Math.round(((val + poVal) / 2) * 100) / 100;
+            });
+
+            new Chart(ctxTrend, {
+                type: 'line',
+                data: {
+                    labels: data.months,
+                    datasets: [
+                        {
+                            label: 'Sales Revenue ({{ currency_symbol }})',
+                            data: salesArr,
+                            borderColor: '#0EA5E9',
+                            backgroundColor: 'rgba(14, 165, 233, 0.08)',
+                            borderWidth: 2.5,
+                            tension: 0.18,
+                            fill: true,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#0EA5E9',
+                            pointHoverRadius: 6,
+                        },
+                        {
+                            label: 'Average Baseline ({{ currency_symbol }})',
+                            data: avgSeries,
+                            borderColor: '#94A3B8',
+                            borderWidth: 2,
+                            borderDash: [4, 4],
+                            tension: 0.25,
+                            fill: false,
+                            pointRadius: 0,
+                            pointHoverRadius: 5,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            padding: 10,
+                            cornerRadius: 8,
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#F1F5F9' },
+                            border: { display: false }
+                        },
+                        x: {
+                            grid: { display: false },
+                            border: { color: '#E2E8F0' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const ctx1 = document.getElementById('salesVsPurchaseChart');
+        if (ctx1) {
+            new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: data.months,
+                    datasets: [
+                        {
+                            label: 'Sales Orders ({{ currency_symbol }})',
+                            data: data.sales_series,
+                            backgroundColor: 'rgba(37, 99, 235, 0.85)',
+                            borderRadius: 6,
+                        },
+                        {
+                            label: 'Purchase Orders ({{ currency_symbol }})',
+                            data: data.po_series,
+                            backgroundColor: 'rgba(16, 185, 129, 0.85)',
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        const ctx2 = document.getElementById('productionDoughnutChart');
+        if (ctx2) {
+            const totalMfg = data.mfg_breakdown.reduce((a, b) => a + b, 0);
+            new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Good Bags Produced', 'Remaining Target', 'Damaged / Rejected'],
+                    datasets: [{
+                        data: totalMfg > 0 ? data.mfg_breakdown : [1, 0, 0],
+                        backgroundColor: totalMfg > 0
+                            ? ['#16A34A', '#3B82F6', '#DC2626']
+                            : ['#E2E8F0', '#E2E8F0', '#E2E8F0'],
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '66%',
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        const ctx3 = document.getElementById('warehouseStockChart');
+        if (ctx3) {
+            new Chart(ctx3, {
+                type: 'bar',
+                data: {
+                    labels: data.wh_labels,
+                    datasets: [
+                        {
+                            label: 'Finished Bags (pcs)',
+                            data: data.wh_fg_data,
+                            backgroundColor: '#6366F1',
+                            borderRadius: 6,
+                        },
+                        {
+                            label: 'Raw Materials (units)',
+                            data: data.wh_rm_data,
+                            backgroundColor: '#F59E0B',
+                            borderRadius: 6,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#F1F5F9' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

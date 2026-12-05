@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Shipments & Dispatch | Export | BSK Bag ERP{% endblock %}
+{% block page_title %}Export Shipments &amp; Factory Dispatch{% endblock %}
+
+{% block app_menu %}
+    {% include "import_shipment/menu.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">Export Shipments &amp; Logistics Dispatch</h2>
+        <p class="page-header-sub">Book containers/air cargo, track B/L &amp; ETD/ETA dates, and deduct finished bag inventory upon factory dispatch.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-ship"></i> Shipment Dispatch Log ({{ shipments.count }})</h3>
+        <div class="card-header-right">
+            <select id="shpStatusFilter" class="filter-select" onchange="filterTableMulti('shipmentsTable', 'shpSearchInput', 'shpStatusFilter')">
+                <option value="">All Status</option>
+                <option value="preparing">Preparing Dispatch</option>
+                <option value="dispatched">Dispatched (Stock Deducted)</option>
+                <option value="delivered">Delivered to Buyer</option>
+            </select>
+            <div class="live-search-wrap">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="shpSearchInput" class="live-search-input" placeholder="Search SHP ID, B/L, buyer..." oninput="filterTableMulti('shipmentsTable', 'shpSearchInput', 'shpStatusFilter')">
+            </div>
+            <a href="?export=shipments" class="btn btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+            </a>
+            <button type="button" class="btn btn-primary" onclick="openModal('newShipmentModal')">
+                <i class="fa-solid fa-plus"></i> Schedule Dispatch
+            </button>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="data-table" id="shipmentsTable">
+            <thead>
+                <tr>
+                    <th>Shipment ID</th>
+                    <th>Invoice &amp; Buyer</th>
+                    <th>Mode &amp; Carrier</th>
+                    <th>B/L or AWB &amp; Container</th>
+                    <th>ETD / ETA</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in shipments %}
+                <tr data-filter="{{ s.status|lower }}">
+                    <td>
+                        <span class="badge badge-info">{{ s.reference_id }}</span>
+                        <div style="font-size:11px;color:var(--secondary-text);margin-top:2px;">{{ s.dispatch_date|date:"Y-m-d" }}</div>
+                    </td>
+                    <td>
+                        <strong>{{ s.invoice.reference_id }}</strong> &mdash; {{ s.invoice.customer.name }}
+                        <div style="font-size:11px;color:var(--secondary-text);">From: {{ s.source_location.warehouse.reference_id }} / {{ s.source_location.code }}</div>
+                    </td>
+                    <td>
+                        <span class="badge badge-purple">{{ s.get_shipping_mode_display }}</span>
+                        {% if s.carrier_forwarder %}<div style="font-size:11.5px;margin-top:2px;">{{ s.carrier_forwarder }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <div><strong>{{ s.bl_awb_number|default:"Pending B/L" }}</strong></div>
+                        {% if s.container_vehicle_no %}<div style="font-size:11px;color:var(--secondary-text);">Cont/Truck: {{ s.container_vehicle_no }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <div style="font-size:12px;">ETD: {{ s.etd_date|date:"Y-m-d"|default:"-" }}</div>
+                        <div style="font-size:11px;color:#0284C7;">ETA: {{ s.eta_date|date:"Y-m-d"|default:"-" }}</div>
+                    </td>
+                    <td>
+                        {% if s.status == 'DELIVERED' %}<span class="badge badge-success">Delivered</span>
+                        {% elif s.status == 'DISPATCHED' %}<span class="badge badge-purple">Dispatched (Stock Out)</span>
+                        {% else %}<span class="badge badge-warning">Preparing</span>{% endif %}
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            {% if not s.stock_deducted %}
+                            <form method="post" action="{% url 'import_shipment:shipments_dispatch' %}" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_type" value="confirm_dispatch">
+                                <input type="hidden" name="shp_id" value="{{ s.id }}">
+                                <button type="submit" class="btn-icon btn-icon-restore">
+                                    <i class="fa-solid fa-truck-fast"></i> Confirm Dispatch &amp; Deduct Stock
+                                </button>
+                            </form>
+                            {% elif s.status == 'DISPATCHED' %}
+                            <form method="post" action="{% url 'import_shipment:shipments_dispatch' %}" style="display:inline;">
+                                {% csrf_token %}
+                                <input type="hidden" name="form_type" value="mark_delivered">
+                                <input type="hidden" name="shp_id" value="{{ s.id }}">
+                                <button type="submit" class="btn-icon btn-icon-edit">
+                                    <i class="fa-solid fa-circle-check"></i> Mark Delivered
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No shipments scheduled yet. Click "+ Schedule Dispatch" to book a shipment.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL: Schedule Shipment Dispatch -->
+<div class="erp-modal-backdrop" id="newShipmentModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-ship"></i> Schedule Export Shipment Dispatch</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('newShipmentModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'import_shipment:shipments_dispatch' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="create_shipment">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Commercial Invoice *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'commercial_invoice' %}">
+                            <input type="hidden" name="shp_invoice_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search INV-2026-XXXXX..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Finished Goods Store Location *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'internal_location' %}">
+                            <input type="hidden" name="shp_location_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" class="form-control smart-dropdown-search" placeholder="Search FG rack / warehouse..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_date">Factory Dispatch Date *</label>
+                        <input type="date" id="shp_date" name="shp_date" class="form-control" value="{{ today_str }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_mode">Shipping Mode *</label>
+                        <select id="shp_mode" name="shp_mode" class="form-control">
+                            {% for code, label in shipping_modes %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_carrier">Shipping Line / Forwarder</label>
+                        <input type="text" id="shp_carrier" name="shp_carrier" class="form-control" placeholder="e.g. Maersk Line, MSC, DHL Express">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_bl_awb">B/L or Airway Bill (AWB) No.</label>
+                        <input type="text" id="shp_bl_awb" name="shp_bl_awb" class="form-control" placeholder="e.g. MAEU-987654321">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_container">Container / Seal / Vehicle No.</label>
+                        <input type="text" id="shp_container" name="shp_container" class="form-control" placeholder="e.g. MSKU-4029182 / Seal #8821">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_etd">Vessel ETD (Departure)</label>
+                        <input type="date" id="shp_etd" name="shp_etd" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="shp_eta">Destination ETA (Arrival)</label>
+                        <input type="date" id="shp_eta" name="shp_eta" class="form-control">
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="shp_notes">Customs &amp; Logistics Remarks</label>
+                    <textarea id="shp_notes" name="shp_notes" class="form-control" placeholder="EXP Form No., Shipping Bill No., C&F Agent details..."></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('newShipmentModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Shipment Schedule</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

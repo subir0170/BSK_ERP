@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | {{ erp_company.name|default:"ERP" }}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --primary: #2563EB;
+            --primary-dark: #1D4ED8;
+            --sidebar: #0F172A;
+            --background: #F4F7FB;
+            --card: #FFFFFF;
+            --text: #0F172A;
+            --secondary-text: #64748B;
+            --border: #E2E8F0;
+            --danger: #DC2626;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        @keyframes brandDropCenter {
+            0% {
+                opacity: 0;
+                transform: translateY(-38px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes cardRiseCenter {
+            0% {
+                opacity: 0;
+                transform: translateY(46px) scale(0.985);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes shieldPop {
+            0% {
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(37, 99, 235, 0.09), transparent 42%),
+                radial-gradient(circle at 85% 80%, rgba(15, 23, 42, 0.08), transparent 42%),
+                var(--background);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .login-stage {
+            width: 100%;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        /* Plain Big Text Outside Container — No box, no background, no icon */
+        .external-brand-name {
+            font-size: 28px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.5px;
+            line-height: 1.2;
+            text-align: center;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            padding: 0 6px;
+            animation: brandDropCenter 1.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+            will-change: transform, opacity;
+        }
+
+        /* Login Card rising smoothly from bottom to center */
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 34px 32px;
+            box-shadow: 0 20px 45px rgba(15, 23, 42, 0.09);
+            animation: cardRiseCenter 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+            will-change: transform, opacity;
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        /* Modern Dual-Tone Secure Shield Badge */
+        .secure-badge-box {
+            width: 62px;
+            height: 62px;
+            margin: 0 auto 16px;
+            border-radius: 18px;
+            background: linear-gradient(145deg, #EFF6FF 0%, #E0E7FF 100%);
+            border: 1px solid #C7D2FE;
+            box-shadow:
+                0 10px 24px rgba(37, 99, 235, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: shieldPop 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+        }
+
+        .secure-badge-box svg {
+            width: 32px;
+            height: 32px;
+            display: block;
+            filter: drop-shadow(0 3px 6px rgba(37, 99, 235, 0.22));
+        }
+
+        .login-title {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--text);
+            letter-spacing: -0.3px;
+        }
+
+        .login-subtitle {
+            font-size: 13.5px;
+            color: var(--secondary-text);
+            margin-top: 5px;
+        }
+
+        .alert-danger {
+            background-color: #FEF2F2;
+            border: 1px solid #FECACA;
+            border-left: 4px solid var(--danger);
+            color: var(--danger);
+            padding: 11px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 7px;
+        }
+
+        .input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-icon-left {
+            position: absolute;
+            left: 13px;
+            color: var(--secondary-text);
+            font-size: 14px;
+            pointer-events: none;
+            transition: color 0.25s ease;
+        }
+
+        .form-control {
+            width: 100%;
+            height: 44px;
+            padding: 0 14px 0 38px;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--text);
+            background-color: #F8FAFC;
+            transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .form-control.has-eye {
+            padding-right: 44px;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: #FFFFFF;
+            box-shadow: 0 0 0 3.5px rgba(37, 99, 235, 0.12);
+        }
+
+        .input-wrap:focus-within .input-icon-left {
+            color: var(--primary);
+        }
+
+        .password-toggle-btn {
+            position: absolute;
+            right: 8px;
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: var(--secondary-text);
+            border-radius: 7px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: color 0.22s ease, background-color 0.22s ease;
+        }
+
+        .password-toggle-btn:hover {
+            color: var(--primary);
+            background-color: #EFF6FF;
+        }
+
+        .field-error {
+            color: var(--danger);
+            font-size: 12px;
+            font-weight: 500;
+            margin-top: 5px;
+        }
+
+        .btn-submit {
+            width: 100%;
+            height: 44px;
+            background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+            color: #FFFFFF;
+            border: none;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+            transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+                        box-shadow 0.24s ease,
+                        filter 0.24s ease;
+        }
+
+        .btn-submit:hover {
+            filter: brightness(1.05);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(37, 99, 235, 0.32);
+        }
+
+        .btn-submit:active {
+            transform: translateY(1px);
+        }
+
+        .login-footer {
+            text-align: center;
+            margin-top: 22px;
+            padding-top: 16px;
+            border-top: 1px solid #F1F5F9;
+            font-size: 12px;
+            color: var(--secondary-text);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .external-brand-name,
+            .login-card,
+            .secure-badge-box {
+                animation: none !important;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                padding: 28px 20px;
+            }
+            .external-brand-name {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="login-stage">
+        <div class="external-brand-name">{{ erp_company.name|default:"Company" }}</div>
+
+        <div class="login-card">
+            <div class="login-header">
+                <div class="secure-badge-box" aria-hidden="true">
+                    <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="shieldBodyGrad" x1="5" y1="3" x2="23" y2="25" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#3B82F6"/>
+                                <stop offset="100%" stop-color="#1D4ED8"/>
+                            </linearGradient>
+                            <linearGradient id="shieldInnerGlow" x1="8" y1="5" x2="20" y2="22" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+                                <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- Main Shield Body -->
+                        <path d="M14 2.8C13.75 2.8 13.5 2.85 13.27 2.95L5.85 6.13C5.18 6.42 4.75 7.08 4.75 7.81V13.45C4.75 19.15 8.53 24.22 13.55 25.62C13.84 25.7 14.16 25.7 14.45 25.62C19.47 24.22 23.25 19.15 23.25 13.45V7.81C23.25 7.08 22.82 6.42 22.15 6.13L14.73 2.95C14.5 2.85 14.25 2.8 14 2.8Z" fill="url(#shieldBodyGrad)"/>
+                        <!-- Subtle Top-Left Glass Highlight -->
+                        <path d="M14 3.6L5.6 7.2V13.45C5.6 18.72 9.08 23.43 13.77 24.75L14 24.81V3.6Z" fill="url(#shieldInnerGlow)"/>
+                        <!-- Crisp White Verified Checkmark -->
+                        <path d="M10.2 14.2L12.75 16.75L18.1 11.4" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+                <h1 class="login-title">Welcome Back</h1>
+                <p class="login-subtitle">Sign in to your account to continue</p>
+            </div>
+
+            {% if error_message %}
+            <div class="alert-danger">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>{{ error_message }}</span>
+            </div>
+            {% endif %}
+
+            <form method="post" action="{% url 'core:login' %}" novalidate>
+                {% csrf_token %}
+                <div class="form-group">
+                    <label class="form-label" for="username">Username</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-user input-icon-left"></i>
+                        <input
+                            type="text"
+                            id="username"
+                            name="username"
+                            class="form-control"
+                            value="{{ username|default:'' }}"
+                            placeholder="Enter your username"
+                            autocomplete="username"
+                            required
+                            autofocus
+                        >
+                    </div>
+                    {% if field_errors.username %}
+                    <div class="field-error">{{ field_errors.username }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="password">Password</label>
+                    <div class="input-wrap">
+                        <i class="fa-solid fa-lock input-icon-left"></i>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            class="form-control has-eye"
+                            placeholder="Enter your password"
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            class="password-toggle-btn"
+                            id="togglePasswordBtn"
+                            aria-label="Show password"
+                            title="Show / Hide Password"
+                        >
+                            <i class="fa-solid fa-eye" id="togglePasswordIcon"></i>
+                        </button>
+                    </div>
+                    {% if field_errors.password %}
+                    <div class="field-error">{{ field_errors.password }}</div>
+                    {% endif %}
+                </div>
+
+                <button type="submit" class="btn-submit">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Sign In to Dashboard</span>
+                </button>
+            </form>
+
+            <div class="login-footer">
+                &copy; <span id="autoCopyrightYear">{% now "Y" %}</span> {{ erp_company.name|default:"Company" }}. All rights reserved.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const yearEl = document.getElementById('autoCopyrightYear');
+            if (yearEl) {
+                yearEl.textContent = new Date().getFullYear();
+            }
+
+            const passwordInput = document.getElementById('password');
+            const toggleBtn = document.getElementById('togglePasswordBtn');
+            const toggleIcon = document.getElementById('togglePasswordIcon');
+
+            if (passwordInput && toggleBtn && toggleIcon) {
+                toggleBtn.addEventListener('click', function () {
+                    const isHidden = passwordInput.type === 'password';
+                    passwordInput.type = isHidden ? 'text' : 'password';
+                    toggleIcon.className = isHidden ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye';
+                    toggleBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+                });
+            }
+        })();
+    </script>
+</body>
+</html>

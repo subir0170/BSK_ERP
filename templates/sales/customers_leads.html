@@ -1,0 +1,935 @@
+{% extends "base.html" %}
+
+{% block title %}Customers & Leads | Sales | BSK Bag ERP{% endblock %}
+{% block page_title %}Customers &amp; Leads{% endblock %}
+
+{% block app_menu %}
+    {% include "sales/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes clFadeUp {
+        0%   { opacity: 0; transform: translateY(8px); }
+        100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .cl-page-wrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+        animation: clFadeUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .cl-page-wrap .card {
+        border-radius: 14px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        overflow: hidden;
+    }
+
+    .cl-page-wrap .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .cl-page-wrap .card-header-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* Smooth table container without visible scrollbar */
+    .cl-page-wrap .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;       /* Firefox */
+        -ms-overflow-style: none;    /* IE / Edge */
+    }
+    .cl-page-wrap .table-responsive::-webkit-scrollbar {
+        display: none;               /* Chrome, Safari, Opera */
+    }
+
+    .cl-page-wrap .data-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .cl-page-wrap .data-table th,
+    .cl-page-wrap .data-table td {
+        white-space: nowrap;
+    }
+
+    .clickable-row {
+        cursor: pointer;
+        transition: background-color 0.16s ease;
+    }
+    .clickable-row:hover {
+        background-color: #EFF6FF !important;
+    }
+
+    /* Action Buttons */
+    .action-btns {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        flex-wrap: nowrap;
+    }
+
+    .btn-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .btn-icon:hover {
+            transform: translateY(-1px);
+        }
+    }
+
+    .btn-icon-view    { background: #F1F5F9; color: #334155; border-color: #E2E8F0; }
+    .btn-icon-view:hover { background: #E2E8F0; color: #0F172A; }
+
+    .btn-icon-edit    { background: #EEF2FF; color: #4F46E5; border-color: #C7D2FE; }
+    .btn-icon-edit:hover { background: #E0E7FF; }
+
+    .btn-icon-archive { background: #FEE2E2; color: #DC2626; border-color: #FECACA; }
+    .btn-icon-archive:hover { background: #FECACA; }
+
+    .btn-icon-restore { background: #DCFCE7; color: #059669; border-color: #A7F3D0; }
+    .btn-icon-restore:hover { background: #BBF7D0; }
+
+    /* Drop Zone & View Image */
+    .drop-zone {
+        border: 2px dashed #CBD5E1;
+        border-radius: 10px;
+        padding: 16px;
+        text-align: center;
+        background-color: #F8FAFC;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+    }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--primary); background-color: #EFF6FF; }
+    .drop-zone-icon {
+        width: 40px; height: 40px; border-radius: 10px;
+        background-color: #E0E7FF; color: var(--primary);
+        display: flex; align-items: center; justify-content: center; font-size: 17px;
+    }
+    .drop-zone-title { font-size: 13px; font-weight: 600; color: var(--text); }
+    .drop-zone-sub { font-size: 11.5px; color: var(--secondary-text); }
+    .drop-zone-preview {
+        display: none; margin-top: 8px; max-height: 110px; max-width: 100%;
+        border-radius: 8px; border: 1px solid var(--border); object-fit: cover;
+    }
+    .drop-zone-preview.has-img { display: block; }
+
+    .view-img-box { text-align: center; margin-bottom: 14px; display: none; }
+    .view-img-box.has-img { display: block; }
+    .view-img-box img { max-height: 140px; max-width: 100%; border-radius: 10px; border: 1px solid var(--border); object-fit: cover; }
+
+    /* Compact table spacing on medium PC screens so it fits cleanly */
+    @media (max-width: 1360px) {
+        .cl-page-wrap .data-table th,
+        .cl-page-wrap .data-table td {
+            padding: 10px 10px;
+            font-size: 12.5px;
+        }
+    }
+
+    /* Mobile toolbar & table responsiveness */
+    @media (max-width: 768px) {
+        .cl-page-wrap .card-header {
+            padding: 14px;
+            gap: 10px;
+        }
+        .cl-page-wrap .card-header-right {
+            width: 100%;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .cl-page-wrap .card-header-right .filter-select,
+        .cl-page-wrap .card-header-right .live-search-wrap {
+            grid-column: 1 / -1;
+            width: 100%;
+        }
+        .cl-page-wrap .card-header-right .live-search-input {
+            width: 100%;
+        }
+        .cl-page-wrap .card-header-right .btn {
+            width: 100%;
+            justify-content: center;
+            font-size: 12.5px;
+            padding: 8px 10px;
+        }
+        .cl-page-wrap .card-header-right .btn-primary {
+            grid-column: 1 / -1;
+        }
+        .cl-page-wrap .data-table th,
+        .cl-page-wrap .data-table td {
+            padding: 9px 10px;
+            font-size: 12.5px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cl-page-wrap">
+
+    <div class="page-header-row">
+        <div>
+            <h2 class="page-header-title">Customers &amp; Sales Leads</h2>
+            <p class="page-header-sub">Convert qualified leads to customers in one click, track cancellation reasons, and import/export via Excel.</p>
+        </div>
+    </div>
+
+    <div class="ui-tabs">
+        <button type="button"
+                class="ui-tab-btn {% if active_ui_tab == 'customers' %}active{% endif %}"
+                data-tab-group="cl_tabs"
+                onclick="switchTab('cl_tabs', 'tab-customers', this)">
+            <i class="fa-solid fa-building-user"></i> Customers ({{ customers.count }})
+        </button>
+        <button type="button"
+                class="ui-tab-btn {% if active_ui_tab == 'leads' %}active{% endif %}"
+                data-tab-group="cl_tabs"
+                onclick="switchTab('cl_tabs', 'tab-leads', this)">
+            <i class="fa-solid fa-bullseye"></i> Leads ({{ leads.count }})
+        </button>
+    </div>
+
+    <!-- TAB 1: Customers List -->
+    <div id="tab-customers" class="ui-tab-pane {% if active_ui_tab == 'customers' %}active{% endif %}" data-tab-group="cl_tabs">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-building-user"></i> Customer Directory</h3>
+                <div class="card-header-right">
+                    <select id="cusStatusFilter" class="filter-select" onchange="filterTableMulti('customersTable', 'cusSearchInput', 'cusStatusFilter')">
+                        <option value="">All Status</option>
+                        <option value="active">Active Only</option>
+                        <option value="archived">Archived Only</option>
+                    </select>
+                    <div class="live-search-wrap">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="cusSearchInput" class="live-search-input" placeholder="Search customer, ID, country..." oninput="filterTableMulti('customersTable', 'cusSearchInput', 'cusStatusFilter')">
+                    </div>
+                    <a href="?export=customers" class="btn btn-excel">
+                        <i class="fa-solid fa-file-excel"></i> Export
+                    </a>
+                    <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                        title: 'Import Customers from Excel / CSV',
+                        actionUrl: '{% url "sales:customers_leads" %}',
+                        formType: 'import_customers',
+                        templateUrl: '?export=customers_template'
+                    })">
+                        <i class="fa-solid fa-file-import"></i> Import
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="openAddCustomerModal()">
+                        <i class="fa-solid fa-plus"></i> Add Customer
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="customersTable">
+                    <thead>
+                        <tr>
+                            <th>Logo</th>
+                            <th>Ref ID</th>
+                            <th>Customer &amp; Company</th>
+                            <th>Contact</th>
+                            <th>Country</th>
+                            <th>Currency</th>
+                            <th>Status</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in customers %}
+                        <tr class="clickable-row" data-filter="{% if c.is_active %}active{% else %}archived{% endif %}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                            <td>
+                                {% if c.image %}
+                                    <img src="{{ c.image.url }}" alt="{{ c.name }}" class="item-thumb">
+                                {% else %}
+                                    <span class="item-thumb-placeholder"><i class="fa-solid fa-building"></i></span>
+                                {% endif %}
+                            </td>
+                            <td><span class="badge badge-info">{{ c.reference_id }}</span></td>
+                            <td>
+                                <strong>{{ c.name }}</strong>
+                                {% if c.company_name %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ c.company_name }}</div>{% endif %}
+                            </td>
+                            <td>
+                                <div>{{ c.phone|default:"-" }}</div>
+                                {% if c.email %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ c.email }}</div>{% endif %}
+                            </td>
+                            <td>{% if c.country %}{{ c.country.name }}{% else %}-{% endif %}</td>
+                            <td>{% if c.currency %}<span class="badge badge-purple">{{ c.currency.code }} ({{ c.currency.symbol }})</span>{% else %}-{% endif %}</td>
+                            <td>
+                                {% if c.is_active %}<span class="badge badge-success">Active</span>
+                                {% else %}<span class="badge badge-danger">Archived</span>{% endif %}
+                            </td>
+                            <td class="col-actions">
+                                <div class="action-btns">
+                                    <button type="button" class="btn-icon btn-icon-view"
+                                        onclick="viewCustomer({
+                                            ref: '{{ c.reference_id|escapejs }}',
+                                            name: '{{ c.name|escapejs }}',
+                                            company: '{{ c.company_name|escapejs }}',
+                                            phone: '{{ c.phone|escapejs }}',
+                                            email: '{{ c.email|escapejs }}',
+                                            country: '{% if c.country %}{{ c.country|escapejs }}{% endif %}',
+                                            currency: '{% if c.currency %}{{ c.currency|escapejs }}{% endif %}',
+                                            taxId: '{{ c.tax_id|escapejs }}',
+                                            address: '{{ c.address|escapejs }}',
+                                            status: '{% if c.is_active %}Active{% else %}Archived{% endif %}',
+                                            imgUrl: '{% if c.image %}{{ c.image.url|escapejs }}{% endif %}'
+                                        })">
+                                        <i class="fa-solid fa-eye"></i> View
+                                    </button>
+                                    <button type="button" class="btn-icon btn-icon-edit"
+                                        onclick="openEditCustomerModal({
+                                            id: '{{ c.id }}',
+                                            ref: '{{ c.reference_id|escapejs }}',
+                                            name: '{{ c.name|escapejs }}',
+                                            company: '{{ c.company_name|escapejs }}',
+                                            phone: '{{ c.phone|escapejs }}',
+                                            email: '{{ c.email|escapejs }}',
+                                            countryId: '{{ c.country.id|default:"" }}',
+                                            countryDisp: '{% if c.country %}{{ c.country|escapejs }}{% endif %}',
+                                            currencyId: '{{ c.currency.id|default:"" }}',
+                                            currencyDisp: '{% if c.currency %}{{ c.currency|escapejs }}{% endif %}',
+                                            taxId: '{{ c.tax_id|escapejs }}',
+                                            address: '{{ c.address|escapejs }}',
+                                            imgUrl: '{% if c.image %}{{ c.image.url|escapejs }}{% endif %}'
+                                        })">
+                                        <i class="fa-solid fa-pen"></i> Edit
+                                    </button>
+                                    {% if c.is_active %}
+                                    <button type="button" class="btn-icon btn-icon-archive"
+                                        onclick="openConfirmModal({
+                                            title: 'Archive Customer?',
+                                            message: 'Are you sure you want to archive {{ c.reference_id|escapejs }} ({{ c.name|escapejs }})?',
+                                            actionUrl: '{% url "sales:customers_leads" %}',
+                                            formType: 'archive_customer',
+                                            idField: 'cus_id',
+                                            idValue: '{{ c.id }}',
+                                            btnClass: 'btn-danger',
+                                            btnText: 'Yes, Archive'
+                                        })">
+                                        <i class="fa-solid fa-box-archive"></i> Archive
+                                    </button>
+                                    {% else %}
+                                    <button type="button" class="btn-icon btn-icon-restore"
+                                        onclick="openConfirmModal({
+                                            title: 'Restore Customer?',
+                                            message: 'Are you sure you want to unarchive {{ c.reference_id|escapejs }} ({{ c.name|escapejs }})?',
+                                            actionUrl: '{% url "sales:customers_leads" %}',
+                                            formType: 'unarchive_customer',
+                                            idField: 'cus_id',
+                                            idValue: '{{ c.id }}',
+                                            btnClass: 'btn-success',
+                                            btnText: 'Yes, Restore'
+                                        })">
+                                        <i class="fa-solid fa-rotate-left"></i> Unarchive
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr data-empty-row="true"><td colspan="8" style="text-align:center;color:var(--secondary-text);padding:26px;white-space:normal;">No customers yet. Click "+ Add Customer" to create one.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: Leads List -->
+    <div id="tab-leads" class="ui-tab-pane {% if active_ui_tab == 'leads' %}active{% endif %}" data-tab-group="cl_tabs">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fa-solid fa-bullseye"></i> Sales Leads Pipeline</h3>
+                <div class="card-header-right">
+                    <select id="leadStageFilter" class="filter-select" onchange="filterTableMulti('leadsTable', 'leadSearchInput', 'leadStageFilter')">
+                        <option value="">All Stages</option>
+                        {% for code, label in lead_statuses %}
+                        <option value="{{ code|lower }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <div class="live-search-wrap">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="leadSearchInput" class="live-search-input" placeholder="Search lead, bag type, source..." oninput="filterTableMulti('leadsTable', 'leadSearchInput', 'leadStageFilter')">
+                    </div>
+                    <a href="?export=leads" class="btn btn-excel">
+                        <i class="fa-solid fa-file-excel"></i> Export
+                    </a>
+                    <button type="button" class="btn btn-secondary" onclick="openExcelImportModal({
+                        title: 'Import Leads from Excel / CSV',
+                        actionUrl: '{% url "sales:customers_leads" %}',
+                        formType: 'import_leads',
+                        templateUrl: '?export=leads_template'
+                    })">
+                        <i class="fa-solid fa-file-import"></i> Import
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="openAddLeadModal()">
+                        <i class="fa-solid fa-plus"></i> Add Lead
+                    </button>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="leadsTable">
+                    <thead>
+                        <tr>
+                            <th>Ref ID</th>
+                            <th>Lead &amp; Company</th>
+                            <th>Target Bag Types</th>
+                            <th>Est. Qty / Value</th>
+                            <th>Follow-up</th>
+                            <th>Stage</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for l in leads %}
+                        <tr class="clickable-row" data-filter="{{ l.status|lower }}" onclick="if(!event.target.closest('.action-btns')) { this.querySelector('.btn-icon-view').click(); }">
+                            <td><span class="badge badge-info">{{ l.reference_id }}</span></td>
+                            <td>
+                                <strong>{{ l.name }}</strong>
+                                {% if l.company_name %}<div style="font-size:11.5px;color:var(--secondary-text);">{{ l.company_name }}</div>{% endif %}
+                            </td>
+                            <td>
+                                <strong>{{ l.target_bag_types|default:"-" }}</strong>
+                                {% if l.source %}<div style="font-size:11px;color:var(--secondary-text);">Via {{ l.source }}</div>{% endif %}
+                            </td>
+                            <td>
+                                <div><strong>{{ l.estimated_quantity|floatformat:0 }}</strong> pcs</div>
+                                <div style="font-size:11.5px;color:#059669;font-weight:600;">Est. {{ l.estimated_value|floatformat:2 }}</div>
+                            </td>
+                            <td>{{ l.next_followup_date|date:"Y-m-d"|default:"-" }}</td>
+                            <td>
+                                {% if l.status == 'CONVERTED' %}<span class="badge badge-success">Converted</span>
+                                {% elif l.status == 'LOST' %}<span class="badge badge-danger">Cancelled / Lost</span>
+                                {% else %}<span class="badge badge-warning">{{ l.get_status_display }}</span>{% endif %}
+                            </td>
+                            <td class="col-actions">
+                                <div class="action-btns">
+                                    {% if l.status != 'CONVERTED' and l.status != 'LOST' %}
+                                    <button type="button" class="btn-icon btn-icon-restore"
+                                        onclick="openConvertLeadModal({
+                                            leadId: '{{ l.id }}',
+                                            leadRef: '{{ l.reference_id|escapejs }}',
+                                            name: '{{ l.name|escapejs }}',
+                                            company: '{{ l.company_name|escapejs }}',
+                                            phone: '{{ l.phone|escapejs }}',
+                                            email: '{{ l.email|escapejs }}',
+                                            countryId: '{{ l.country.id|default:"" }}',
+                                            countryDisp: '{% if l.country %}{{ l.country|escapejs }}{% endif %}'
+                                        })">
+                                        <i class="fa-solid fa-user-check"></i> Convert
+                                    </button>
+                                    <button type="button" class="btn-icon btn-icon-archive"
+                                        onclick="openCancelLeadModal('{{ l.id }}', '{{ l.reference_id|escapejs }} - {{ l.name|escapejs }}')">
+                                        <i class="fa-solid fa-ban"></i> Cancel
+                                    </button>
+                                    {% endif %}
+                                    <button type="button" class="btn-icon btn-icon-view"
+                                        onclick="viewLead({
+                                            ref: '{{ l.reference_id|escapejs }}',
+                                            name: '{{ l.name|escapejs }}',
+                                            company: '{{ l.company_name|escapejs }}',
+                                            phone: '{{ l.phone|escapejs }}',
+                                            email: '{{ l.email|escapejs }}',
+                                            country: '{% if l.country %}{{ l.country|escapejs }}{% endif %}',
+                                            source: '{{ l.source|escapejs }}',
+                                            bagTypes: '{{ l.target_bag_types|escapejs }}',
+                                            estQty: '{{ l.estimated_quantity|floatformat:0 }} pcs',
+                                            estVal: '{{ l.estimated_value|floatformat:2 }}',
+                                            followup: '{{ l.next_followup_date|date:"Y-m-d"|default:"-" }}',
+                                            stage: '{{ l.get_status_display|escapejs }}',
+                                            lostReason: '{{ l.lost_reason|escapejs }}',
+                                            notes: '{{ l.notes|escapejs }}',
+                                            status: '{% if l.is_active %}Active{% else %}Archived{% endif %}'
+                                        })">
+                                        <i class="fa-solid fa-eye"></i> View
+                                    </button>
+                                    <button type="button" class="btn-icon btn-icon-edit"
+                                        onclick="openEditLeadModal({
+                                            id: '{{ l.id }}',
+                                            ref: '{{ l.reference_id|escapejs }}',
+                                            name: '{{ l.name|escapejs }}',
+                                            company: '{{ l.company_name|escapejs }}',
+                                            phone: '{{ l.phone|escapejs }}',
+                                            email: '{{ l.email|escapejs }}',
+                                            countryId: '{{ l.country.id|default:"" }}',
+                                            countryDisp: '{% if l.country %}{{ l.country|escapejs }}{% endif %}',
+                                            source: '{{ l.source|escapejs }}',
+                                            bagTypes: '{{ l.target_bag_types|escapejs }}',
+                                            estQty: '{{ l.estimated_quantity }}',
+                                            estVal: '{{ l.estimated_value }}',
+                                            followup: '{{ l.next_followup_date|date:"Y-m-d"|default:"" }}',
+                                            status: '{{ l.status }}',
+                                            lostReason: '{{ l.lost_reason|escapejs }}',
+                                            notes: '{{ l.notes|escapejs }}'
+                                        })">
+                                        <i class="fa-solid fa-pen"></i> Edit
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr data-empty-row="true"><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;white-space:normal;">No leads yet. Click "+ Add Lead" to create one.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- MODAL 1: Add / Edit / Convert Customer -->
+<div class="erp-modal-backdrop" id="customerModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="cusModalTitle"><i class="fa-solid fa-building-user"></i> Add Customer</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('customerModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:customers_leads' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="cus_form_type" value="add_customer">
+            <input type="hidden" name="cus_id" id="cus_id" value="">
+            <input type="hidden" name="convert_lead_id" id="convert_lead_id" value="">
+            <div class="erp-modal-body">
+                <div id="convertBanner" style="display:none;background:#DCFCE7;border:1px solid #86EFAC;color:#166534;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:13px;font-weight:600;">
+                    <i class="fa-solid fa-user-check"></i> Converting Lead into Customer — verify details &amp; add currency/address below.
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Customer / Brand Logo</label>
+                    <div class="drop-zone" id="cusDropZone" onclick="document.getElementById('cus_image').click()">
+                        <input type="file" id="cus_image" name="cus_image" accept="image/*" style="display:none;" onchange="previewCusImage(this)">
+                        <div class="drop-zone-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                        <div class="drop-zone-title">Drag &amp; drop logo or photo here, or click to browse</div>
+                        <div class="drop-zone-sub">Auto-optimized to WebP (JPG, PNG, WEBP)</div>
+                        <img id="cusPreview" class="drop-zone-preview" alt="Customer Logo">
+                    </div>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Customer ID</label>
+                        <input type="text" id="cus_ref_display" class="form-control" value="Auto-Generated (CUS-XXXXX)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cus_name">Customer / Buyer Name *</label>
+                        <input type="text" id="cus_name" name="cus_name" class="form-control" placeholder="e.g. ABC International" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cus_company">Company / Brand Name</label>
+                        <input type="text" id="cus_company" name="cus_company" class="form-control" placeholder="e.g. ABC Bags Ltd.">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cus_phone">Phone Number</label>
+                        <input type="text" id="cus_phone" name="cus_phone" class="form-control" placeholder="+880...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cus_email">Email</label>
+                        <input type="email" id="cus_email" name="cus_email" class="form-control" placeholder="buyer@company.com">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Country</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'country' %}">
+                            <input type="hidden" name="cus_country_id" id="cus_country_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="cus_country_display" class="form-control smart-dropdown-search" placeholder="Search country..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Preferred Currency *</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'currency' %}">
+                            <input type="hidden" name="cus_currency_id" id="cus_currency_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="cus_currency_display" class="form-control smart-dropdown-search" placeholder="Search currency (BDT, USD)..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="cus_tax_id">Tax / VAT / BIN No.</label>
+                        <input type="text" id="cus_tax_id" name="cus_tax_id" class="form-control" placeholder="Optional tax ID">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="cus_address">Shipping / Billing Address</label>
+                    <textarea id="cus_address" name="cus_address" class="form-control" placeholder="Full shipping & billing address"></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('customerModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="cusSubmitBtn"><i class="fa-solid fa-check"></i> Save Customer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Add / Edit Lead -->
+<div class="erp-modal-backdrop" id="leadModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="leadModalTitle"><i class="fa-solid fa-bullseye"></i> Add Sales Lead</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('leadModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:customers_leads' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" id="lead_form_type" value="add_lead">
+            <input type="hidden" name="lead_id" id="lead_id" value="">
+            <div class="erp-modal-body">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Lead ID</label>
+                        <input type="text" id="lead_ref_display" class="form-control" value="Auto-Generated (LED-XXXXX)" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_name">Contact Person Name *</label>
+                        <input type="text" id="lead_name" name="lead_name" class="form-control" placeholder="e.g. John Smith" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_company">Company / Brand Name</label>
+                        <input type="text" id="lead_company" name="lead_company" class="form-control" placeholder="e.g. Urban Gear Co.">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_phone">Phone / WhatsApp</label>
+                        <input type="text" id="lead_phone" name="lead_phone" class="form-control" placeholder="+1...">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_email">Email</label>
+                        <input type="email" id="lead_email" name="lead_email" class="form-control" placeholder="john@urbangear.com">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Country</label>
+                        <div class="smart-dropdown" data-endpoint="{% url 'core:lookup_dropdown' 'country' %}">
+                            <input type="hidden" name="lead_country_id" id="lead_country_id" class="smart-dropdown-value">
+                            <div class="smart-dropdown-input-wrap">
+                                <input type="text" id="lead_country_display" class="form-control smart-dropdown-search" placeholder="Search country..." autocomplete="off">
+                                <span class="smart-dropdown-icon"><i class="fa-solid fa-chevron-down"></i></span>
+                            </div>
+                            <div class="smart-dropdown-menu"></div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_bag_types">Target Bag Types</label>
+                        <input type="text" id="lead_bag_types" name="lead_bag_types" class="form-control" placeholder="e.g. Laptop Backpack, School Bag">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_source">Lead Source</label>
+                        <input type="text" id="lead_source" name="lead_source" class="form-control" placeholder="e.g. Trade Show, Website, Referral">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_est_qty">Estimated Order Qty (pcs)</label>
+                        <input type="number" step="1" id="lead_est_qty" name="lead_est_qty" class="form-control" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_est_val">Estimated Deal Value</label>
+                        <input type="number" step="0.01" id="lead_est_val" name="lead_est_val" class="form-control" value="0.00">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_followup_date">Next Follow-up Date</label>
+                        <input type="date" id="lead_followup_date" name="lead_followup_date" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lead_status">Pipeline Stage</label>
+                        <select id="lead_status" name="lead_status" class="form-control">
+                            {% for code, label in lead_statuses %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="lead_notes">Inquiry &amp; Specification Notes</label>
+                    <textarea id="lead_notes" name="lead_notes" class="form-control" placeholder="Material preferences, target price, delivery timeline..."></textarea>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="lead_lost_reason">Cancellation / Lost Reason (If Cancelled/Lost)</label>
+                    <input type="text" id="lead_lost_reason" name="lead_lost_reason" class="form-control" placeholder="Optional reason if deal was cancelled">
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('leadModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Lead</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 3: Cancel / Lost Lead with Reason Note -->
+<div class="erp-modal-backdrop" id="cancelLeadModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="cancelLeadTitle"><i class="fa-solid fa-ban" style="color:var(--danger);"></i> Cancel / Mark Lead Lost</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('cancelLeadModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'sales:customers_leads' %}">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="cancel_lead">
+            <input type="hidden" name="cancel_lead_id" id="cancel_lead_id" value="">
+            <div class="erp-modal-body">
+                <p style="font-size:13px;color:var(--secondary-text);margin-bottom:12px;">
+                    Please record why this lead was cancelled or lost so the sales team can review it later:
+                </p>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label" for="lost_reason_input">Cancellation / Lost Reason Note *</label>
+                    <textarea id="lost_reason_input" name="lost_reason" class="form-control" placeholder="e.g. Buyer target price was too low, Delivery timeline mismatch, Went with local vendor..." required></textarea>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('cancelLeadModal')">Close</button>
+                <button type="submit" class="btn btn-danger"><i class="fa-solid fa-ban"></i> Confirm Cancel Lead</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 4: View Customer / Lead Details -->
+<div class="erp-modal-backdrop" id="viewClModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="vclTitle"><i class="fa-solid fa-circle-info"></i> Details</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('viewClModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="erp-modal-body">
+            <div class="view-img-box" id="vclImgBox">
+                <img id="vclImg" src="" alt="Customer Logo">
+            </div>
+            <div class="view-detail-grid" id="vclGrid"></div>
+            <div class="view-detail-item" id="vclLostBox" style="margin-top:12px;display:none;background:#FEF2F2;border-color:#FECACA;">
+                <div class="view-detail-label" style="color:var(--danger);">Cancellation / Lost Reason</div>
+                <div class="view-detail-value" id="vclLostValue" style="color:#991B1B;font-weight:500;"></div>
+            </div>
+            <div class="view-detail-item" style="margin-top:12px;">
+                <div class="view-detail-label" id="vclExtraLabel">Address / Notes</div>
+                <div class="view-detail-value" id="vclExtraValue" style="font-weight:400;"></div>
+            </div>
+        </div>
+        <div class="erp-modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeModal('viewClModal')">Close</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function previewCusImage(input) {
+        const preview = document.getElementById('cusPreview');
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function (e) { preview.src = e.target.result; preview.classList.add('has-img'); };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const zone = document.getElementById('cusDropZone');
+        const input = document.getElementById('cus_image');
+        if (zone && input) {
+            ['dragenter', 'dragover'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.add('drag-over'); }));
+            ['dragleave', 'drop'].forEach(evt => zone.addEventListener(evt, e => { e.preventDefault(); zone.classList.remove('drag-over'); }));
+            zone.addEventListener('drop', function (e) {
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    input.files = e.dataTransfer.files;
+                    previewCusImage(input);
+                }
+            });
+        }
+    });
+
+    function openAddCustomerModal() {
+        document.getElementById('convertBanner').style.display = 'none';
+        document.getElementById('cusModalTitle').innerHTML = '<i class="fa-solid fa-building-user"></i> Add Customer';
+        document.getElementById('cusSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Customer';
+        document.getElementById('cus_form_type').value = 'add_customer';
+        document.getElementById('cus_id').value = '';
+        document.getElementById('convert_lead_id').value = '';
+        document.getElementById('cus_ref_display').value = 'Auto-Generated (CUS-XXXXX)';
+        document.getElementById('cus_name').value = '';
+        document.getElementById('cus_company').value = '';
+        document.getElementById('cus_phone').value = '';
+        document.getElementById('cus_email').value = '';
+        document.getElementById('cus_country_id').value = '';
+        document.getElementById('cus_country_display').value = '';
+        document.getElementById('cus_currency_id').value = '';
+        document.getElementById('cus_currency_display').value = '';
+        document.getElementById('cus_tax_id').value = '';
+        document.getElementById('cus_address').value = '';
+        document.getElementById('cus_image').value = '';
+        const preview = document.getElementById('cusPreview');
+        preview.src = ''; preview.classList.remove('has-img');
+        openModal('customerModal');
+    }
+
+    function openConvertLeadModal(d) {
+        openAddCustomerModal();
+        document.getElementById('convertBanner').style.display = 'block';
+        document.getElementById('cusModalTitle').innerHTML = '<i class="fa-solid fa-user-check" style="color:var(--success);"></i> Convert Lead (' + d.leadRef + ') to Customer';
+        document.getElementById('cusSubmitBtn').innerHTML = '<i class="fa-solid fa-user-check"></i> Convert &amp; Save Customer';
+        document.getElementById('convert_lead_id').value = d.leadId;
+        document.getElementById('cus_name').value = d.name;
+        document.getElementById('cus_company').value = d.company;
+        document.getElementById('cus_phone').value = d.phone;
+        document.getElementById('cus_email').value = d.email;
+        document.getElementById('cus_country_id').value = d.countryId;
+        document.getElementById('cus_country_display').value = d.countryDisp;
+    }
+
+    function openEditCustomerModal(d) {
+        document.getElementById('convertBanner').style.display = 'none';
+        document.getElementById('cusModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Customer (' + d.ref + ')';
+        document.getElementById('cusSubmitBtn').innerHTML = '<i class="fa-solid fa-check"></i> Save Changes';
+        document.getElementById('cus_form_type').value = 'edit_customer';
+        document.getElementById('cus_id').value = d.id;
+        document.getElementById('convert_lead_id').value = '';
+        document.getElementById('cus_ref_display').value = d.ref;
+        document.getElementById('cus_name').value = d.name;
+        document.getElementById('cus_company').value = d.company;
+        document.getElementById('cus_phone').value = d.phone;
+        document.getElementById('cus_email').value = d.email;
+        document.getElementById('cus_country_id').value = d.countryId;
+        document.getElementById('cus_country_display').value = d.countryDisp;
+        document.getElementById('cus_currency_id').value = d.currencyId;
+        document.getElementById('cus_currency_display').value = d.currencyDisp;
+        document.getElementById('cus_tax_id').value = d.taxId;
+        document.getElementById('cus_address').value = d.address;
+        document.getElementById('cus_image').value = '';
+        const preview = document.getElementById('cusPreview');
+        if (d.imgUrl) { preview.src = d.imgUrl; preview.classList.add('has-img'); }
+        else { preview.src = ''; preview.classList.remove('has-img'); }
+        openModal('customerModal');
+    }
+
+    function viewCustomer(d) {
+        document.getElementById('vclTitle').innerHTML = '<i class="fa-solid fa-building-user"></i> Customer Details (' + d.ref + ')';
+        document.getElementById('vclLostBox').style.display = 'none';
+        const imgBox = document.getElementById('vclImgBox');
+        const imgEl = document.getElementById('vclImg');
+        if (d.imgUrl) { imgEl.src = d.imgUrl; imgBox.classList.add('has-img'); }
+        else { imgEl.src = ''; imgBox.classList.remove('has-img'); }
+
+        document.getElementById('vclGrid').innerHTML = `
+            <div class="view-detail-item"><div class="view-detail-label">Customer ID</div><div class="view-detail-value">${d.ref}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Status</div><div class="view-detail-value">${d.status}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Name</div><div class="view-detail-value">${d.name}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Company</div><div class="view-detail-value">${d.company || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Phone</div><div class="view-detail-value">${d.phone || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Email</div><div class="view-detail-value">${d.email || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Country</div><div class="view-detail-value">${d.country || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Currency &amp; Tax ID</div><div class="view-detail-value">${d.currency || '-'} ${d.taxId ? '(' + d.taxId + ')' : ''}</div></div>
+        `;
+        document.getElementById('vclExtraLabel').textContent = 'Shipping / Billing Address';
+        document.getElementById('vclExtraValue').textContent = d.address || 'No address provided.';
+        openModal('viewClModal');
+    }
+
+    function openAddLeadModal() {
+        document.getElementById('leadModalTitle').innerHTML = '<i class="fa-solid fa-bullseye"></i> Add Sales Lead';
+        document.getElementById('lead_form_type').value = 'add_lead';
+        document.getElementById('lead_id').value = '';
+        document.getElementById('lead_ref_display').value = 'Auto-Generated (LED-XXXXX)';
+        document.getElementById('lead_name').value = '';
+        document.getElementById('lead_company').value = '';
+        document.getElementById('lead_phone').value = '';
+        document.getElementById('lead_email').value = '';
+        document.getElementById('lead_country_id').value = '';
+        document.getElementById('lead_country_display').value = '';
+        document.getElementById('lead_bag_types').value = '';
+        document.getElementById('lead_source').value = '';
+        document.getElementById('lead_est_qty').value = '0';
+        document.getElementById('lead_est_val').value = '0.00';
+        document.getElementById('lead_followup_date').value = '';
+        document.getElementById('lead_status').value = 'NEW';
+        document.getElementById('lead_notes').value = '';
+        document.getElementById('lead_lost_reason').value = '';
+        openModal('leadModal');
+    }
+
+    function openEditLeadModal(d) {
+        document.getElementById('leadModalTitle').innerHTML = '<i class="fa-solid fa-pen"></i> Edit Lead (' + d.ref + ')';
+        document.getElementById('lead_form_type').value = 'edit_lead';
+        document.getElementById('lead_id').value = d.id;
+        document.getElementById('lead_ref_display').value = d.ref;
+        document.getElementById('lead_name').value = d.name;
+        document.getElementById('lead_company').value = d.company;
+        document.getElementById('lead_phone').value = d.phone;
+        document.getElementById('lead_email').value = d.email;
+        document.getElementById('lead_country_id').value = d.countryId;
+        document.getElementById('lead_country_display').value = d.countryDisp;
+        document.getElementById('lead_bag_types').value = d.bagTypes;
+        document.getElementById('lead_source').value = d.source;
+        document.getElementById('lead_est_qty').value = d.estQty;
+        document.getElementById('lead_est_val').value = d.estVal;
+        document.getElementById('lead_followup_date').value = d.followup;
+        document.getElementById('lead_status').value = d.status;
+        document.getElementById('lead_notes').value = d.notes;
+        document.getElementById('lead_lost_reason').value = d.lostReason;
+        openModal('leadModal');
+    }
+
+    function openCancelLeadModal(leadId, leadLabel) {
+        document.getElementById('cancel_lead_id').value = leadId;
+        document.getElementById('cancelLeadTitle').innerHTML = '<i class="fa-solid fa-ban" style="color:var(--danger);"></i> Cancel Lead (' + leadLabel + ')';
+        document.getElementById('lost_reason_input').value = '';
+        openModal('cancelLeadModal');
+    }
+
+    function viewLead(d) {
+        document.getElementById('vclTitle').innerHTML = '<i class="fa-solid fa-bullseye"></i> Lead Details (' + d.ref + ')';
+        document.getElementById('vclImgBox').classList.remove('has-img');
+        document.getElementById('vclGrid').innerHTML = `
+            <div class="view-detail-item"><div class="view-detail-label">Lead ID</div><div class="view-detail-value">${d.ref}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Pipeline Stage</div><div class="view-detail-value">${d.stage}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Contact Person</div><div class="view-detail-value">${d.name}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Company</div><div class="view-detail-value">${d.company || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Phone / Email</div><div class="view-detail-value">${d.phone || '-'} ${d.email ? '(' + d.email + ')' : ''}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Country</div><div class="view-detail-value">${d.country || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Target Bag Types</div><div class="view-detail-value">${d.bagTypes || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Lead Source</div><div class="view-detail-value">${d.source || '-'}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Estimated Qty &amp; Value</div><div class="view-detail-value">${d.estQty} / ${d.estVal}</div></div>
+            <div class="view-detail-item"><div class="view-detail-label">Next Follow-up</div><div class="view-detail-value">${d.followup}</div></div>
+        `;
+        const lostBox = document.getElementById('vclLostBox');
+        if (d.lostReason) {
+            lostBox.style.display = 'block';
+            document.getElementById('vclLostValue').textContent = d.lostReason;
+        } else {
+            lostBox.style.display = 'none';
+        }
+        document.getElementById('vclExtraLabel').textContent = 'Inquiry & Specification Notes';
+        document.getElementById('vclExtraValue').textContent = d.notes || 'No notes provided.';
+        openModal('viewClModal');
+    }
+</script>
+{% endblock %}

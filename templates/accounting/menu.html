@@ -1,0 +1,364 @@
+<style>
+    @keyframes accMenuPop {
+        0% {
+            opacity: 0;
+            transform: translateY(-6px) scale(0.96);
+        }
+        100% {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .acc-submenu-bar {
+        background-color: var(--card);
+        border-bottom: 1px solid var(--border);
+        padding: 10px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: relative;
+        z-index: 50;
+    }
+
+    .acc-submenu-links {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        width: 100%;
+    }
+
+    .acc-submenu-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        color: var(--secondary-text);
+        background: transparent;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 500;
+        font-family: inherit;
+        white-space: nowrap;
+        flex-shrink: 0;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.16s ease,
+                    color 0.16s ease,
+                    border-color 0.16s ease,
+                    box-shadow 0.18s ease;
+    }
+
+    .acc-submenu-pill i {
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .acc-submenu-pill .fa-chevron-down {
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .acc-dropdown.open > .acc-submenu-pill {
+        background-color: #F1F5F9;
+        color: var(--text);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    .acc-dropdown.open > .acc-submenu-pill i:first-child {
+        transform: scale(1.12);
+    }
+
+    .acc-dropdown.open > .acc-submenu-pill .fa-chevron-down {
+        transform: rotate(180deg);
+    }
+
+    /* Desktop hover only (prevents sticky hover on mobile touch) */
+    @media (hover: hover) and (pointer: fine) {
+        .acc-submenu-pill:hover,
+        .acc-dropdown:hover > .acc-submenu-pill {
+            background-color: #F1F5F9;
+            color: var(--text);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+        }
+
+        .acc-submenu-pill:hover i:first-child,
+        .acc-dropdown:hover > .acc-submenu-pill i:first-child {
+            transform: scale(1.12);
+        }
+
+        .acc-dropdown:hover > .acc-submenu-pill .fa-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        .acc-dropdown:hover > .acc-dropdown-menu {
+            display: block;
+            animation: accMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+    }
+
+    .acc-submenu-pill.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        font-weight: 600;
+    }
+
+    .acc-submenu-pill.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    .acc-dropdown {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .acc-dropdown::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 10px;
+    }
+
+    .acc-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        min-width: 225px;
+        background-color: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 6px;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+        display: none;
+        transform-origin: top left;
+        z-index: 1200;
+    }
+
+    .acc-dropdown.open > .acc-dropdown-menu {
+        display: block;
+        animation: accMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .acc-sub-item {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--secondary-text);
+        text-decoration: none;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.15s ease,
+                    color 0.15s ease,
+                    border-color 0.15s ease;
+    }
+
+    .acc-sub-item i {
+        width: 15px;
+        text-align: center;
+        font-size: 13px;
+        opacity: 0.85;
+        transition: transform 0.16s ease;
+    }
+
+    .acc-sub-item:hover {
+        background-color: #F1F5F9;
+        color: var(--text);
+        transform: translateX(4px) scale(1.01);
+    }
+
+    .acc-sub-item:hover i {
+        transform: scale(1.1);
+        color: var(--primary);
+    }
+
+    .acc-sub-item.active {
+        background-color: #EFF6FF;
+        color: var(--primary);
+        border-color: #BFDBFE;
+        font-weight: 600;
+    }
+
+    .acc-sub-item.active i {
+        color: var(--primary);
+        opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .acc-submenu-pill,
+        .acc-submenu-pill i,
+        .acc-dropdown-menu,
+        .acc-sub-item,
+        .acc-sub-item i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+    /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */
+    @media (max-width: 1024px) {
+        .acc-submenu-bar {
+            padding: 8px 12px;
+        }
+
+        .acc-submenu-links {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;       /* Firefox */
+            -ms-overflow-style: none;    /* IE / Edge */
+            gap: 6px;
+        }
+
+        .acc-submenu-links::-webkit-scrollbar {
+            display: none;               /* Chrome, Safari, Opera */
+        }
+
+        .acc-submenu-pill {
+            padding: 7px 12px;
+            font-size: 12.5px;
+        }
+
+        /* Fixed positioning prevents dropdown from clipping inside scroll container */
+        .acc-dropdown.open > .acc-dropdown-menu {
+            position: fixed;
+            z-index: 2000;
+        }
+    }
+</style>
+
+<div class="acc-submenu-bar">
+    <div class="acc-submenu-links" id="accSubmenuLinks">
+        <a href="{% url 'accounting:dashboard' %}" class="acc-submenu-pill {% if active_tab == 'dashboard' %}active{% endif %}">
+            <i class="fa-solid fa-gauge-high"></i>
+            <span>Overview</span>
+        </a>
+
+        <div class="acc-dropdown">
+            <button type="button" class="acc-submenu-pill {% if active_tab == 'income_statement' or active_tab == 'balance_sheet' or active_tab == 'salary_report' %}active{% endif %}" onclick="toggleAccMenu(this)">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Financial Reports</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="acc-dropdown-menu">
+                <a href="{% url 'accounting:income_statement' %}" class="acc-sub-item {% if active_tab == 'income_statement' %}active{% endif %}">
+                    <i class="fa-solid fa-file-contract"></i>
+                    <span>Income Statement</span>
+                </a>
+                <a href="{% url 'accounting:balance_sheet' %}" class="acc-sub-item {% if active_tab == 'balance_sheet' %}active{% endif %}">
+                    <i class="fa-solid fa-scale-balanced"></i>
+                    <span>Balance Sheet</span>
+                </a>
+                <a href="{% url 'accounting:salary_report' %}" class="acc-sub-item {% if active_tab == 'salary_report' %}active{% endif %}">
+                    <i class="fa-solid fa-money-check-dollar"></i>
+                    <span>Salary Report</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="acc-dropdown">
+            <button type="button" class="acc-submenu-pill {% if active_tab == 'expenses' or active_tab == 'general_ledger' or active_tab == 'party_ledger' %}active{% endif %}" onclick="toggleAccMenu(this)">
+                <i class="fa-solid fa-book"></i>
+                <span>Ledger &amp; Tax</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="acc-dropdown-menu">
+                <a href="{% url 'accounting:expenses' %}" class="acc-sub-item {% if active_tab == 'expenses' %}active{% endif %}">
+                    <i class="fa-solid fa-receipt"></i>
+                    <span>Expenses &amp; BD VAT/Tax</span>
+                </a>
+                <a href="{% url 'accounting:general_ledger' %}" class="acc-sub-item {% if active_tab == 'general_ledger' %}active{% endif %}">
+                    <i class="fa-solid fa-book-open"></i>
+                    <span>General Ledger</span>
+                </a>
+                <a href="{% url 'accounting:party_ledger' %}" class="acc-sub-item {% if active_tab == 'party_ledger' %}active{% endif %}">
+                    <i class="fa-solid fa-users-rectangle"></i>
+                    <span>Party Ledger</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="acc-dropdown">
+            <button type="button" class="acc-submenu-pill {% if active_tab == 'chart_of_accounts' or active_tab == 'asset_register' %}active{% endif %}" onclick="toggleAccMenu(this)">
+                <i class="fa-solid fa-sitemap"></i>
+                <span>Accounts &amp; Assets</span>
+                <i class="fa-solid fa-chevron-down" style="font-size:10px; margin-left:2px;"></i>
+            </button>
+            <div class="acc-dropdown-menu">
+                <a href="{% url 'accounting:chart_of_accounts' %}" class="acc-sub-item {% if active_tab == 'chart_of_accounts' %}active{% endif %}">
+                    <i class="fa-solid fa-list-ol"></i>
+                    <span>Chart of Accounts</span>
+                </a>
+                <a href="{% url 'accounting:asset_register' %}" class="acc-sub-item {% if active_tab == 'asset_register' %}active{% endif %}">
+                    <i class="fa-solid fa-building-shield"></i>
+                    <span>Asset Register</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function closeAllAccMenus() {
+        document.querySelectorAll('.acc-dropdown.open').forEach(el => {
+            el.classList.remove('open');
+            const menu = el.querySelector('.acc-dropdown-menu');
+            if (menu) {
+                menu.style.top = '';
+                menu.style.left = '';
+            }
+        });
+    }
+
+    function toggleAccMenu(btn) {
+        const drop = btn.closest('.acc-dropdown');
+        const wasOpen = drop.classList.contains('open');
+        closeAllAccMenus();
+
+        if (!wasOpen) {
+            drop.classList.add('open');
+            if (window.innerWidth <= 1024) {
+                const menu = drop.querySelector('.acc-dropdown-menu');
+                const rect = btn.getBoundingClientRect();
+                const menuWidth = menu.offsetWidth || 225;
+                let left = rect.left;
+
+                // Keep dropdown inside mobile screen bounds
+                if (left + menuWidth > window.innerWidth - 12) {
+                    left = Math.max(12, window.innerWidth - menuWidth - 12);
+                }
+                menu.style.top = (rect.bottom + 6) + 'px';
+                menu.style.left = left + 'px';
+            }
+        }
+    }
+
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest('.acc-dropdown')) {
+            closeAllAccMenus();
+        }
+    });
+
+    // Close open dropdown when scrolling the menu bar or resizing
+    const accMenuScroller = document.getElementById('accSubmenuLinks');
+    if (accMenuScroller) {
+        accMenuScroller.addEventListener('scroll', closeAllAccMenus, { passive: true });
+    }
+    window.addEventListener('resize', closeAllAccMenus);
+</script>

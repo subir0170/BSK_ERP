@@ -1,0 +1,48 @@
+<div class="card" style="padding:14px 18px; margin-bottom:16px;">
+    <form method="get" style="display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:end; flex:1;">
+            <div class="form-group" style="margin-bottom:0; min-width:135px;">
+                <label class="form-label" style="font-size:11.5px;">Quick Period</label>
+                <select name="period" class="form-control" onchange="this.form.submit()">
+                    <option value="today" {% if active_period == 'today' %}selected{% endif %}>Today</option>
+                    <option value="7d" {% if active_period == '7d' %}selected{% endif %}>Last 7 Days</option>
+                    <option value="30d" {% if active_period == '30d' %}selected{% endif %}>Last 30 Days</option>
+                    <option value="this_month" {% if active_period == 'this_month' %}selected{% endif %}>This Month</option>
+                    <option value="last_month" {% if active_period == 'last_month' %}selected{% endif %}>Last Month</option>
+                    <option value="all" {% if active_period == 'all' %}selected{% endif %}>All Time</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0; min-width:190px;">
+                <label class="form-label" style="font-size:11.5px;">Work Order / Project</label>
+                <select name="wo_id" class="form-control" onchange="this.form.submit()">
+                    <option value="">All Work Orders</option>
+                    {% for wo in all_work_orders %}
+                    <option value="{{ wo.pk }}" {% if selected_wo_id == wo.pk|stringformat:"s" %}selected{% endif %}>{{ wo.reference_id }} - {{ wo.product.name|truncatechars:18 }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:11.5px;">Start Date</label>
+                <input type="date" name="start_date" value="{{ start_date }}" class="form-control">
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label" style="font-size:11.5px;">End Date</label>
+                <input type="date" name="end_date" value="{{ end_date }}" class="form-control">
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter"></i> Filter</button>
+                <a href="{{ request.path }}" class="btn btn-secondary">Reset</a>
+            </div>
+        </div>
+        {% if export_tab %}
+        <div style="display:flex; gap:8px;">
+            <a href="{% url 'accounting:export_data' %}?format=xlsx&amp;tab={{ export_tab }}&amp;period={{ active_period }}&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}&amp;wo_id={{ selected_wo_id }}" class="btn btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Excel
+            </a>
+            <a href="{% url 'accounting:export_data' %}?format=csv&amp;tab={{ export_tab }}&amp;period={{ active_period }}&amp;start_date={{ start_date }}&amp;end_date={{ end_date }}&amp;wo_id={{ selected_wo_id }}" class="btn btn-secondary">
+                <i class="fa-solid fa-file-csv"></i> CSV
+            </a>
+        </div>
+        {% endif %}
+    </form>
+</div>

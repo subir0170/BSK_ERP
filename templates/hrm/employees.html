@@ -1,0 +1,523 @@
+{% extends "base.html" %}
+
+{% block title %}Employees Directory | HRM & Payroll | {{ erp_company.name|default:"BSK Bag ERP" }}{% endblock %}
+{% block page_title %}Employee Management (Archive &amp; Restore){% endblock %}
+
+{% block app_menu %}
+    {% include "hrm/menu.html" %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .erp-modal { max-width: 920px; }
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .ss-match-banner {
+        margin-top: 12px; padding: 8px 12px; border-radius: 8px;
+        font-size: 12px; font-weight: 700; background: #EEF2FF; color: #3730A3; border: 1px solid #C7D2FE;
+    }
+    .ss-preview-box {
+        margin-top: 8px; padding: 12px; background: #F8FAFC; border: 1px solid var(--border);
+        border-radius: 8px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    }
+    .ss-preview-item { background: #FFFFFF; border-radius: 8px; padding: 8px 10px; border: 1px solid var(--border); }
+    .ss-preview-label { font-size: 10.5px; font-weight: 700; color: var(--secondary-text); text-transform: uppercase; display: block; }
+    .ss-preview-val { font-size: 13.5px; font-weight: 800; color: #0F172A; }
+    .btn-icon-idcard {
+        background: #EEF2FF;
+        color: #4338CA;
+        border: 1px solid #C7D2FE;
+        text-decoration: none;
+    }
+    .btn-icon-idcard:hover {
+        background: #4338CA;
+        color: #FFFFFF;
+        border-color: #4338CA;
+    }
+    @media (max-width: 768px) { .form-grid-3, .ss-preview-box { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div>
+        <h2 class="page-header-title">
+            {% if show_archived %}Archived Employees (History Preserved){% else %}Active Employees Directory{% endif %}
+        </h2>
+        <p class="page-header-sub">Archive employees instead of deleting to preserve full payroll, KPI &amp; attendance history.</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fa-solid fa-id-badge"></i> Employees ({{ employees.count }})</h3>
+        <div class="card-header-right">
+            <a href="{% url 'hrm:excel_export' 'employees' %}" class="btn btn-excel">
+                <i class="fa-solid fa-file-excel"></i> Export (.xlsx)
+            </a>
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-secondary" onclick="openModal('empImportModal')">
+                <i class="fa-solid fa-file-import"></i> Import Excel
+            </button>
+            {% endif %}
+            {% if show_archived %}
+                <a href="{% url 'hrm:employees' %}" class="btn btn-secondary"><i class="fa-solid fa-users"></i> Active List</a>
+            {% else %}
+                <a href="{% url 'hrm:employees' %}?archived=1" class="btn btn-secondary"><i class="fa-solid fa-box-archive"></i> Archived</a>
+            {% endif %}
+            {% if can_manage_hr %}
+            <button type="button" class="btn btn-primary" onclick="openEmployeeModal('create')">
+                <i class="fa-solid fa-user-plus"></i> Add Employee
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="padding:12px 18px; border-bottom:1px solid var(--border); background:#F8FAFC;">
+        <form method="get" action="{% url 'hrm:employees' %}" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+            <input type="text" name="q" value="{{ q }}" class="form-control" style="max-width:220px;" placeholder="Search ID, Name, Phone, NID...">
+            <select name="dept" class="form-control" style="max-width:170px;">
+                <option value="">All Departments</option>
+                {% for d in departments %}<option value="{{ d.pk }}" {% if selected_dept == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>{% endfor %}
+            </select>
+            <select name="desig" class="form-control" style="max-width:170px;">
+                <option value="">All Designations</option>
+                {% for dg in designations %}<option value="{{ dg.pk }}" {% if selected_desig == dg.pk|stringformat:"s" %}selected{% endif %}>{{ dg.name }}</option>{% endfor %}
+            </select>
+            <select name="grade" class="form-control" style="max-width:150px;">
+                <option value="">All Grades</option>
+                {% for g in grades %}<option value="{{ g.pk }}" {% if selected_grade == g.pk|stringformat:"s" %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-secondary"><i class="fa-solid fa-filter"></i> Filter</button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Employee ID &amp; Name</th>
+                    <th>Department &amp; Designation</th>
+                    <th>Grade &amp; Shift</th>
+                    <th>Reporting Manager</th>
+                    <th>Basic Salary</th>
+                    <th>Status</th>
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in employees %}
+                <tr>
+                    <td>
+                        <span class="badge badge-info">{{ e.employee_id }}</span>
+                        <div style="margin-top:2px;"><strong>{{ e.full_name }}</strong></div>
+                        {% if e.phone %}<div style="font-size:11px;color:var(--secondary-text);">{{ e.phone }}</div>{% endif %}
+                    </td>
+                    <td>
+                        <strong>{{ e.department.name }}</strong>
+                        <div style="font-size:11.5px;color:var(--secondary-text);">{{ e.designation.name }}</div>
+                    </td>
+                    <td>
+                        <span class="badge badge-purple">{{ e.grade.name|default:"-" }}</span>
+                        <div style="font-size:11px;color:var(--secondary-text);">{{ e.shift.name|default:"No Shift" }}</div>
+                    </td>
+                    <td>{{ e.reporting_manager.full_name|default:"-" }}</td>
+                    <td><strong style="color:#059669;">৳{{ e.basic_salary|floatformat:2 }}</strong></td>
+                    <td>
+                        {% if e.is_archived %}<span class="badge badge-danger">Archived</span>
+                        {% elif e.status == 'ACTIVE' %}<span class="badge badge-success">Active</span>
+                        {% else %}<span class="badge badge-warning">{{ e.get_status_display }}</span>{% endif %}
+                    </td>
+                    <td class="col-actions">
+                        <div class="action-btns">
+                            <a href="{% url 'hrm:employee_id_card' e.pk %}" target="_blank" class="btn-icon btn-icon-idcard" title="View / Download Employee ID Card">
+                                <i class="fa-solid fa-id-card"></i> ID Card
+                            </a>
+                            <button type="button" class="btn-icon btn-icon-view" onclick="openEmployeeModal('view', this)"
+                                data-id="{{ e.pk }}"
+                                data-emp-id="{{ e.employee_id|escapejs }}"
+                                data-full-name="{{ e.full_name|escapejs }}"
+                                data-father-name="{{ e.father_name|escapejs }}"
+                                data-mother-name="{{ e.mother_name|escapejs }}"
+                                data-dob="{{ e.date_of_birth|date:'Y-m-d'|default:'' }}"
+                                data-gender="{{ e.gender }}"
+                                data-phone="{{ e.phone|escapejs }}"
+                                data-email="{{ e.email|escapejs }}"
+                                data-nid="{{ e.nid_number|escapejs }}"
+                                data-emergency="{{ e.emergency_contact|escapejs }}"
+                                data-address="{{ e.present_address|escapejs }}"
+                                data-dept="{{ e.department_id|default:'' }}"
+                                data-desig="{{ e.designation_id|default:'' }}"
+                                data-grade="{{ e.grade_id|default:'' }}"
+                                data-shift="{{ e.shift_id|default:'' }}"
+                                data-manager="{{ e.reporting_manager_id|default:'' }}"
+                                data-joining="{{ e.joining_date|date:'Y-m-d'|default:'' }}"
+                                data-basic="{{ e.basic_salary }}"
+                                data-pay-method="{{ e.payment_method }}"
+                                data-bank-name="{{ e.bank_name|escapejs }}"
+                                data-bank-acc="{{ e.bank_account_no|escapejs }}"
+                                data-notes="{{ e.notes|escapejs }}">
+                                <i class="fa-solid fa-eye"></i> View
+                            </button>
+                            {% if can_manage_hr %}
+                            <button type="button" class="btn-icon btn-icon-edit" onclick="openEmployeeModal('edit', this)"
+                                data-id="{{ e.pk }}"
+                                data-emp-id="{{ e.employee_id|escapejs }}"
+                                data-full-name="{{ e.full_name|escapejs }}"
+                                data-father-name="{{ e.father_name|escapejs }}"
+                                data-mother-name="{{ e.mother_name|escapejs }}"
+                                data-dob="{{ e.date_of_birth|date:'Y-m-d'|default:'' }}"
+                                data-gender="{{ e.gender }}"
+                                data-phone="{{ e.phone|escapejs }}"
+                                data-email="{{ e.email|escapejs }}"
+                                data-nid="{{ e.nid_number|escapejs }}"
+                                data-emergency="{{ e.emergency_contact|escapejs }}"
+                                data-address="{{ e.present_address|escapejs }}"
+                                data-dept="{{ e.department_id|default:'' }}"
+                                data-desig="{{ e.designation_id|default:'' }}"
+                                data-grade="{{ e.grade_id|default:'' }}"
+                                data-shift="{{ e.shift_id|default:'' }}"
+                                data-manager="{{ e.reporting_manager_id|default:'' }}"
+                                data-joining="{{ e.joining_date|date:'Y-m-d'|default:'' }}"
+                                data-basic="{{ e.basic_salary }}"
+                                data-pay-method="{{ e.payment_method }}"
+                                data-bank-name="{{ e.bank_name|escapejs }}"
+                                data-bank-acc="{{ e.bank_account_no|escapejs }}"
+                                data-notes="{{ e.notes|escapejs }}">
+                                <i class="fa-solid fa-pen"></i> Edit
+                            </button>
+                            <form method="post" action="{% url 'hrm:employee_archive_toggle' e.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="btn-icon {% if e.is_archived %}btn-icon-restore{% else %}btn-icon-archive{% endif %}"
+                                    onclick="return confirm('Are you sure you want to {% if e.is_archived %}restore{% else %}archive{% endif %} {{ e.full_name|escapejs }}?')">
+                                    <i class="fa-solid {% if e.is_archived %}fa-rotate-left{% else %}fa-box-archive{% endif %}"></i>
+                                    {% if e.is_archived %}Restore{% else %}Archive{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align:center;color:var(--secondary-text);padding:26px;">No employees found. Click "+ Add Employee" to create one.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- MODAL 1: Add / Edit / View Employee -->
+<div class="erp-modal-backdrop" id="employeeModal">
+    <div class="erp-modal">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title" id="empModalTitle"><i class="fa-solid fa-id-card"></i> Add New Employee</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('employeeModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form id="employeeForm" method="post" action="{% url 'hrm:employee_add' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <div style="font-size:12px;font-weight:800;color:var(--primary);text-transform:uppercase;margin-bottom:10px;">1. Personal &amp; Contact Information</div>
+                <div class="form-grid-3" style="margin-bottom:16px;">
+                    <div class="form-group"><label class="form-label">Employee ID</label><input type="text" id="empIdField" class="form-control" value="Auto (BSK-EMP-0001)" readonly></div>
+                    <div class="form-group"><label class="form-label">Full Name *</label><input type="text" id="empFullName" name="full_name" class="form-control" required></div>
+                    <div class="form-group">
+                        <label class="form-label">Gender</label>
+                        <select id="empGender" name="gender" class="form-control">
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                            <option value="OTHER">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label class="form-label">Father Name</label><input type="text" id="empFather" name="father_name" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Mother Name</label><input type="text" id="empMother" name="mother_name" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Date of Birth</label><input type="date" id="empDob" name="date_of_birth" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Phone</label><input type="text" id="empPhone" name="phone" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Email</label><input type="email" id="empEmail" name="email" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">NID Number</label><input type="text" id="empNid" name="nid_number" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Emergency Contact</label><input type="text" id="empEmergency" name="emergency_contact" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Present Address</label><input type="text" id="empAddress" name="present_address" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Photo</label><input type="file" id="empPhoto" name="photo" accept="image/*" class="form-control"></div>
+                </div>
+
+                <div style="font-size:12px;font-weight:800;color:var(--primary);text-transform:uppercase;margin-bottom:10px;">2. Job, Shift, Grade &amp; Auto Salary Structure</div>
+                <div class="form-grid-3">
+                    <div class="form-group">
+                        <label class="form-label">1. Department *</label>
+                        <select id="empDeptSelect" name="department" class="form-control" onchange="onEmpDeptChange()" required>
+                            <option value="">-- Select Department --</option>
+                            {% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">2. Designation *</label>
+                        <select id="empDesigSelect" name="designation" class="form-control" onchange="onEmpDesigChange()" required>
+                            <option value="">-- Select Department First --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">3. Grade</label>
+                        <select id="empGradeSelect" name="grade" class="form-control" onchange="applyAutoSalaryStructure(true)">
+                            <option value="">-- Select Designation First --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Work Shift</label>
+                        <select id="empShift" name="shift" class="form-control">
+                            <option value="">-- Select Shift --</option>
+                            {% for s in shifts %}
+                            <option value="{{ s.pk }}">{{ s.name }} [{{ s.start_time|time:"h:i A" }} - {{ s.end_time|time:"h:i A" }}]</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Reporting Manager</label>
+                        <select id="empManager" name="reporting_manager" class="form-control">
+                            <option value="">-- None --</option>
+                            {% for m in all_managers %}<option value="{{ m.pk }}">{{ m.employee_id }} - {{ m.full_name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group"><label class="form-label">Joining Date</label><input type="date" id="empJoining" name="joining_date" value="{{ today_str }}" class="form-control"></div>
+                    <div class="form-group">
+                        <label class="form-label">Basic Salary (৳ — Auto Filled)</label>
+                        <input type="number" step="0.01" id="empBasicInput" name="basic_salary" value="0.00" class="form-control" oninput="updateSalaryPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Payment Method</label>
+                        <select id="empPayMethod" name="payment_method" class="form-control">
+                            <option value="BANK">Bank Transfer</option>
+                            <option value="CASH">Cash</option>
+                            <option value="MOBILE_BANKING">bKash / Nagad / Rocket</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label class="form-label">Bank Name</label><input type="text" id="empBankName" name="bank_name" class="form-control"></div>
+                    <div class="form-group"><label class="form-label">Bank Account No</label><input type="text" id="empBankAcc" name="bank_account_no" class="form-control"></div>
+                    <div class="form-group" style="grid-column: span 2;"><label class="form-label">Notes</label><input type="text" id="empNotes" name="notes" class="form-control"></div>
+                </div>
+
+                <div class="ss-match-banner" id="ssMatchText">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Select Department, Designation &amp; Grade to auto-load Salary Structure.
+                </div>
+                <div class="ss-preview-box">
+                    <div class="ss-preview-item"><span class="ss-preview-label">Basic Salary</span><span class="ss-preview-val" id="ssBasicVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">House Rent (<span id="ssHrPct">0</span>%)</span><span class="ss-preview-val" id="ssHrVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">Medical</span><span class="ss-preview-val" id="ssMedVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">Conveyance</span><span class="ss-preview-val" id="ssConvVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">Food</span><span class="ss-preview-val" id="ssFoodVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">Other</span><span class="ss-preview-val" id="ssOtherVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item"><span class="ss-preview-label">Perfect Att. Bonus</span><span class="ss-preview-val" style="color:#4F46E5;" id="ssBonusVal">৳ 0.00</span></div>
+                    <div class="ss-preview-item" style="background:#ECFDF5;border-color:#A7F3D0;"><span class="ss-preview-label" style="color:#065F46;">Estimated Gross</span><span class="ss-preview-val" style="color:#059669;" id="ssGrossVal">৳ 0.00</span></div>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('employeeModal')">Close</button>
+                <button type="submit" id="empSaveBtn" class="btn btn-primary"><i class="fa-solid fa-check"></i> Save Employee</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL 2: Import Employees Excel -->
+<div class="erp-modal-backdrop" id="empImportModal">
+    <div class="erp-modal erp-modal-sm">
+        <div class="erp-modal-header">
+            <h3 class="erp-modal-title"><i class="fa-solid fa-file-excel" style="color:#059669;"></i> Import Employees (Excel)</h3>
+            <button type="button" class="erp-modal-close" onclick="closeModal('empImportModal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <form method="post" action="{% url 'hrm:excel_import' 'employees' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="erp-modal-body">
+                <p style="font-size:12.5px;color:var(--secondary-text);margin-top:0;">
+                    Step 1: <a href="{% url 'hrm:excel_template' 'employees' %}" style="color:var(--primary);font-weight:700;">Download Excel Template (.xlsx)</a>
+                </p>
+                <div class="form-group">
+                    <label class="form-label">Select Excel File (.xlsx) *</label>
+                    <input type="file" name="excel_file" accept=".xlsx" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Import Mode</label>
+                    <select name="import_mode" class="form-control">
+                        <option value="NEW_ONLY">New Records Only (Skip Duplicates)</option>
+                        <option value="NEW_AND_UPDATE">New + Update Existing</option>
+                        <option value="UPDATE_ONLY">Update Existing Only</option>
+                    </select>
+                </div>
+            </div>
+            <div class="erp-modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('empImportModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-upload"></i> Upload &amp; Import</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const HR_STRUCTURES = {{ structures_json|safe }};
+    const HR_DESIGNATIONS = {{ designations_json|safe }};
+    const HR_GRADES = {{ grades_json|safe }};
+    const EMP_ADD_URL = "{% url 'hrm:employee_add' %}";
+
+    function findMatchedStructure() {
+        const deptId = document.getElementById('empDeptSelect').value || '';
+        const desigId = document.getElementById('empDesigSelect').value || '';
+        const gradeId = document.getElementById('empGradeSelect').value || '';
+        const matchers = [
+            s => deptId && desigId && gradeId && String(s.department_id) === deptId && String(s.designation_id) === desigId && String(s.grade_id) === gradeId,
+            s => deptId && gradeId && String(s.department_id) === deptId && String(s.grade_id) === gradeId,
+            s => desigId && gradeId && String(s.designation_id) === desigId && String(s.grade_id) === gradeId,
+            s => gradeId && String(s.grade_id) === gradeId,
+            s => deptId && desigId && String(s.department_id) === deptId && String(s.designation_id) === desigId,
+            s => deptId && String(s.department_id) === deptId,
+        ];
+        for (const fn of matchers) {
+            const hit = HR_STRUCTURES.find(fn);
+            if (hit) return hit;
+        }
+        return null;
+    }
+
+    function onEmpDeptChange(preselectDesig = '', preselectGrade = '') {
+        const deptId = document.getElementById('empDeptSelect').value || '';
+        const dSel = document.getElementById('empDesigSelect');
+        const gSel = document.getElementById('empGradeSelect');
+        gSel.innerHTML = '<option value="">-- Select Designation First --</option>';
+
+        if (!deptId) {
+            dSel.innerHTML = '<option value="">-- Select Department First --</option>';
+            applyAutoSalaryStructure(!preselectDesig);
+            return;
+        }
+        const filtered = HR_DESIGNATIONS.filter(dg => String(dg.department_id || '') === String(deptId));
+        const list = filtered.length ? filtered : HR_DESIGNATIONS;
+        dSel.innerHTML = '<option value="">-- Select Designation --</option>';
+        list.forEach(dg => {
+            const opt = document.createElement('option');
+            opt.value = dg.id;
+            opt.textContent = dg.name;
+            if (String(dg.id) === String(preselectDesig)) opt.selected = true;
+            dSel.appendChild(opt);
+        });
+        if (preselectDesig) {
+            onEmpDesigChange(preselectGrade);
+        } else {
+            applyAutoSalaryStructure(true);
+        }
+    }
+
+    function onEmpDesigChange(preselectGrade = '') {
+        const deptId = document.getElementById('empDeptSelect').value || '';
+        const desigId = document.getElementById('empDesigSelect').value || '';
+        const gSel = document.getElementById('empGradeSelect');
+        if (!desigId) {
+            gSel.innerHTML = '<option value="">-- Select Designation First --</option>';
+            applyAutoSalaryStructure(!preselectGrade);
+            return;
+        }
+        const exact = HR_GRADES.filter(g => String(g.department_id || '') === String(deptId) && String(g.designation_id || '') === String(desigId));
+        const list = exact.length ? exact : HR_GRADES;
+        gSel.innerHTML = '<option value="">-- Select Grade --</option>';
+        list.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.textContent = g.name;
+            if (String(g.id) === String(preselectGrade)) opt.selected = true;
+            gSel.appendChild(opt);
+        });
+        applyAutoSalaryStructure(!preselectGrade);
+    }
+
+    function applyAutoSalaryStructure(shouldFillBasic) {
+        const hit = findMatchedStructure();
+        const basicEl = document.getElementById('empBasicInput');
+        if (shouldFillBasic && hit && hit.basic_salary > 0) {
+            basicEl.value = Number(hit.basic_salary).toFixed(2);
+        }
+        updateSalaryPreview();
+    }
+
+    function updateSalaryPreview() {
+        const basic = parseFloat(document.getElementById('empBasicInput').value) || 0;
+        const hit = findMatchedStructure();
+        document.getElementById('ssMatchText').innerHTML = hit
+            ? '<i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Loaded Salary Structure: <strong>' + hit.name + '</strong>'
+            : '<i class="fa-solid fa-circle-info"></i> No matching Salary Structure found (manual Basic Salary applies).';
+
+        const d = hit || {};
+        const hrPct = parseFloat(d.house_rent_pct || 0);
+        const med = parseFloat(d.medical_allowance || 0);
+        const conv = parseFloat(d.conveyance_allowance || 0);
+        const food = parseFloat(d.food_allowance || 0);
+        const other = parseFloat(d.other_allowance || 0);
+        const bonus = parseFloat(d.perfect_attendance_bonus || 0);
+        const hrAmt = (basic * hrPct) / 100;
+        const gross = basic + hrAmt + med + conv + food + other;
+
+        document.getElementById('ssBasicVal').textContent = '৳ ' + basic.toFixed(2);
+        document.getElementById('ssHrPct').textContent = hrPct.toFixed(0);
+        document.getElementById('ssHrVal').textContent = '৳ ' + hrAmt.toFixed(2);
+        document.getElementById('ssMedVal').textContent = '৳ ' + med.toFixed(2);
+        document.getElementById('ssConvVal').textContent = '৳ ' + conv.toFixed(2);
+        document.getElementById('ssFoodVal').textContent = '৳ ' + food.toFixed(2);
+        document.getElementById('ssOtherVal').textContent = '৳ ' + other.toFixed(2);
+        document.getElementById('ssBonusVal').textContent = '৳ ' + bonus.toFixed(2);
+        document.getElementById('ssGrossVal').textContent = '৳ ' + gross.toFixed(2);
+    }
+
+    function openEmployeeModal(mode, btn) {
+        const form = document.getElementById('employeeForm');
+        const titleEl = document.getElementById('empModalTitle');
+        const saveBtn = document.getElementById('empSaveBtn');
+        const isView = (mode === 'view');
+
+        form.reset();
+        form.querySelectorAll('input, select').forEach(el => {
+            if (el.id !== 'empIdField' && el.type !== 'hidden') {
+                el.disabled = isView;
+            }
+        });
+        saveBtn.style.display = isView ? 'none' : 'inline-flex';
+
+        if (mode === 'create') {
+            form.action = EMP_ADD_URL;
+            titleEl.innerHTML = '<i class="fa-solid fa-user-plus"></i> Add New Employee';
+            document.getElementById('empIdField').value = 'Auto (BSK-EMP-0001)';
+            document.getElementById('empJoining').value = '{{ today_str }}';
+            document.getElementById('empBasicInput').value = '0.00';
+            onEmpDeptChange();
+        } else if (btn) {
+            const d = btn.dataset;
+            form.action = '/hrm/employees/' + d.id + '/save/';
+            titleEl.innerHTML = (isView ? '<i class="fa-solid fa-eye"></i> Employee Profile: ' : '<i class="fa-solid fa-pen"></i> Edit Employee: ') + d.empId;
+            document.getElementById('empIdField').value = d.empId || '';
+            document.getElementById('empFullName').value = d.fullName || '';
+            document.getElementById('empFather').value = d.fatherName || '';
+            document.getElementById('empMother').value = d.motherName || '';
+            document.getElementById('empDob').value = d.dob || '';
+            document.getElementById('empGender').value = d.gender || 'MALE';
+            document.getElementById('empPhone').value = d.phone || '';
+            document.getElementById('empEmail').value = d.email || '';
+            document.getElementById('empNid').value = d.nid || '';
+            document.getElementById('empEmergency').value = d.emergency || '';
+            document.getElementById('empAddress').value = d.address || '';
+            document.getElementById('empShift').value = d.shift || '';
+            document.getElementById('empManager').value = d.manager || '';
+            document.getElementById('empJoining').value = d.joining || '';
+            document.getElementById('empBasicInput').value = d.basic || '0.00';
+            document.getElementById('empPayMethod').value = d.payMethod || 'BANK';
+            document.getElementById('empBankName').value = d.bankName || '';
+            document.getElementById('empBankAcc').value = d.bankAcc || '';
+            document.getElementById('empNotes').value = d.notes || '';
+
+            document.getElementById('empDeptSelect').value = d.dept || '';
+            onEmpDeptChange(d.desig || '', d.grade || '');
+            if (isView) {
+                document.getElementById('empDesigSelect').disabled = true;
+                document.getElementById('empGradeSelect').disabled = true;
+            }
+            updateSalaryPreview();
+        }
+        openModal('employeeModal');
+    }
+</script>
+{% endblock %}
