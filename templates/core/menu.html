@@ -1,22 +1,10 @@
 <style>
-    @keyframes submenuPopIn {
-        0% {
-            opacity: 0;
-            transform: translateY(-4px) scale(0.97);
-        }
-        100% {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
     .app-submenu {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
         width: 100%;
-        animation: submenuPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .app-submenu .submenu-link {
@@ -29,38 +17,28 @@
         font-weight: 500;
         color: var(--secondary-text);
         text-decoration: none;
-        background: transparent;
+        background-color: transparent;
         border: 1px solid transparent;
         white-space: nowrap;
         flex-shrink: 0;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                    background-color 0.16s ease,
-                    color 0.16s ease,
-                    border-color 0.16s ease,
-                    box-shadow 0.18s ease;
+        transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
     }
 
     .app-submenu .submenu-link i {
         font-size: 13px;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+        transition: color 0.16s ease;
     }
 
     @media (hover: hover) and (pointer: fine) {
         .app-submenu .submenu-link:hover {
             background-color: #F1F5F9;
             color: var(--text);
-            transform: translateY(-2px) scale(1.03);
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+            border-color: #E2E8F0;
         }
 
         .app-submenu .submenu-link:hover i {
-            transform: scale(1.14) rotate(-6deg);
             color: var(--primary);
         }
-    }
-
-    .app-submenu .submenu-link:active {
-        transform: translateY(0) scale(0.99);
     }
 
     .app-submenu .submenu-link.active {
@@ -68,20 +46,10 @@
         color: var(--primary);
         border-color: #BFDBFE;
         font-weight: 600;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
     }
 
     .app-submenu .submenu-link.active i {
         color: var(--primary);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .app-submenu,
-        .app-submenu .submenu-link,
-        .app-submenu .submenu-link i {
-            animation: none !important;
-            transition: none !important;
-        }
     }
 
     /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */

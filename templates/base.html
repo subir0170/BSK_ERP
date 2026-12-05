@@ -165,7 +165,10 @@
             padding: 10px 10px;
             display: flex;
             flex-direction: column;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
         }
+        .sidebar-nav::-webkit-scrollbar { display: none; }
 
         .nav-section-title {
             font-size: 10px;
@@ -348,7 +351,7 @@
             z-index: 900;
         }
 
-        .header-left { display: flex; align-items: center; gap: 12px; }
+        .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
         .menu-toggle-btn {
             display: none;
@@ -360,8 +363,15 @@
             cursor: pointer;
             font-size: 16px;
         }
-        .page-title { font-size: 15px; font-weight: 700; color: var(--text); }
-        .header-right { display: flex; align-items: center; gap: 12px; }
+        .page-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .header-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
         .user-badge {
             display: inline-flex;
             align-items: center;
@@ -404,19 +414,9 @@
             font-size: 12.5px;
             color: var(--secondary-text);
         }
-        .erp-footer-copy {
-            font-weight: 500;
-        }
-        .erp-footer-copy strong {
-            color: var(--text);
-            font-weight: 600;
-        }
-        .erp-footer-dev {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            font-weight: 500;
-        }
+        .erp-footer-copy { font-weight: 500; }
+        .erp-footer-copy strong { color: var(--text); font-weight: 600; }
+        .erp-footer-dev { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
         .erp-footer-link {
             color: var(--primary);
             font-weight: 700;
@@ -426,10 +426,7 @@
             gap: 4px;
             transition: color 0.16s ease;
         }
-        .erp-footer-link:hover {
-            color: var(--primary-dark);
-            text-decoration: underline;
-        }
+        .erp-footer-link:hover { color: var(--primary-dark); text-decoration: underline; }
 
         /* Modern Page Header Row */
         .page-header-row {
@@ -440,23 +437,9 @@
             flex-wrap: wrap;
             margin-bottom: 18px;
         }
-        .page-header-title {
-            font-size: 21px;
-            font-weight: 800;
-            color: var(--text);
-            letter-spacing: -0.3px;
-        }
-        .page-header-sub {
-            font-size: 13px;
-            color: var(--secondary-text);
-            margin-top: 2px;
-        }
-        .page-header-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
+        .page-header-title { font-size: 21px; font-weight: 800; color: var(--text); letter-spacing: -0.3px; }
+        .page-header-sub { font-size: 13px; color: var(--secondary-text); margin-top: 2px; }
+        .page-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
         /* Modern Elevated Cards */
         .card {
@@ -479,12 +462,7 @@
             flex-wrap: wrap;
         }
 
-        .card-header-right {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
+        .card-header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
         .card-title {
             font-size: 15px;
@@ -497,10 +475,7 @@
         .card-title i { color: var(--primary); }
 
         /* Live Search Input & Filter Select */
-        .live-search-wrap {
-            position: relative;
-            min-width: 220px;
-        }
+        .live-search-wrap { position: relative; min-width: 220px; }
         .live-search-wrap i {
             position: absolute;
             left: 12px;
@@ -541,11 +516,7 @@
             background-color: #F8FAFC;
             cursor: pointer;
         }
-        .filter-select:focus {
-            outline: none;
-            border-color: var(--primary);
-            background-color: #FFFFFF;
-        }
+        .filter-select:focus { outline: none; border-color: var(--primary); background-color: #FFFFFF; }
 
         /* Item Thumbnails */
         .item-thumb {
@@ -602,17 +573,8 @@
         .btn-excel:hover { background-color: #DCFCE7; }
 
         /* Right-Aligned Action Buttons in Tables */
-        .col-actions {
-            text-align: right !important;
-            width: 1%;
-            white-space: nowrap;
-        }
-        .action-btns {
-            display: inline-flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 6px;
-        }
+        .col-actions { text-align: right !important; width: 1%; white-space: nowrap; }
+        .action-btns { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
         .btn-icon {
             display: inline-flex;
             align-items: center;
@@ -639,17 +601,21 @@
         .btn-icon-restore { color: var(--success); border-color: #DCFCE7; background-color: #F0FDF4; }
         .btn-icon-restore:hover { background-color: #DCFCE7; }
 
-        /* Modern Pill Tabs */
+        /* Modern Pill Tabs (Scrollbar Hidden) */
         .ui-tabs {
             display: flex;
             gap: 8px;
             margin-bottom: 18px;
             overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             padding: 6px;
             background-color: var(--card);
             border: 1px solid var(--border);
             border-radius: 10px;
         }
+        .ui-tabs::-webkit-scrollbar { display: none; }
         .ui-tab-btn {
             padding: 9px 16px;
             background: transparent;
@@ -729,8 +695,15 @@
         .smart-dropdown-item-meta { font-size: 11px; font-weight: 600; color: var(--secondary-text); background-color: #F1F5F9; padding: 2px 6px; border-radius: 4px; }
         .smart-dropdown-empty { padding: 12px; text-align: center; color: var(--secondary-text); font-size: 13px; }
 
-        /* Modern Tables */
-        .table-responsive { width: 100%; overflow-x: auto; }
+        /* Modern Tables (Scrollbar Hidden) */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .table-responsive::-webkit-scrollbar { display: none; }
         .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
         .data-table th, .data-table td {
             padding: 12px 14px;
@@ -850,11 +823,7 @@
         }
 
         /* Center-Aligned Professional Confirmation Popup */
-        .confirm-modal-body {
-            padding: 28px 24px 20px;
-            text-align: center;
-            background-color: var(--card);
-        }
+        .confirm-modal-body { padding: 28px 24px 20px; text-align: center; background-color: var(--card); }
         .confirm-icon-circle {
             width: 58px;
             height: 58px;
@@ -868,17 +837,8 @@
         .confirm-icon-danger  { background-color: #FEE2E2; color: var(--danger); }
         .confirm-icon-success { background-color: #DCFCE7; color: var(--success); }
         .confirm-icon-warning { background-color: #FEF3C7; color: var(--warning); }
-        .confirm-modal-title {
-            font-size: 18px;
-            font-weight: 800;
-            color: var(--text);
-            margin-bottom: 8px;
-        }
-        .confirm-modal-text {
-            font-size: 13.5px;
-            color: var(--secondary-text);
-            line-height: 1.6;
-        }
+        .confirm-modal-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 8px; }
+        .confirm-modal-text { font-size: 13.5px; color: var(--secondary-text); line-height: 1.6; }
         .confirm-modal-footer {
             padding: 16px 24px 22px;
             display: flex;
@@ -927,9 +887,7 @@
             color: var(--text);
             animation: toastSlideInRight 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
-        .toast.hiding {
-            animation: toastSlideOutRight 0.28s cubic-bezier(0.4, 0, 1, 1) forwards;
-        }
+        .toast.hiding { animation: toastSlideOutRight 0.28s cubic-bezier(0.4, 0, 1, 1) forwards; }
         .toast-content { display: flex; align-items: center; gap: 10px; text-align: left; }
         .toast-success { border-left: 5px solid var(--success); }
         .toast-success .toast-icon { color: var(--success); font-size: 17px; }
@@ -968,6 +926,8 @@
         }
     </style>
 
+    <!-- Marker for SPA page-specific CSS swapping -->
+    <meta name="spa-css-marker">
     {% block extra_css %}{% endblock %}
 </head>
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
@@ -987,7 +947,7 @@
                 </button>
             </div>
 
-            <nav class="sidebar-nav">
+            <nav class="sidebar-nav" id="erpSidebarNav">
                 {% if '*' in allowed_apps or 'dashboard' in allowed_apps %}
                 <div class="nav-section-title">Overview</div>
                 <a href="{% url 'core:dashboard_placeholder' %}"
@@ -1100,7 +1060,7 @@
 
                 {% if request.user.is_authenticated %}
                 <div class="sidebar-footer-area">
-                    <form method="post" action="{% url 'core:logout' %}">
+                    <form method="post" action="{% url 'core:logout' %}" data-no-spa="true">
                         {% csrf_token %}
                         <button type="submit" data-tooltip="Logout" class="nav-link sidebar-logout-btn">
                             <span class="nav-icon-box"><i class="fa-solid fa-right-from-bracket"></i></span>
@@ -1112,7 +1072,7 @@
             </nav>
         </aside>
 
-        <div class="main-content">
+        <div class="main-content" id="spaMainContent">
             <header class="top-header">
                 <div class="header-left">
                     <button type="button" class="menu-toggle-btn" onclick="toggleSidebar()" aria-label="Open menu">
@@ -1168,7 +1128,7 @@
                     </div>
                     <div class="erp-footer-dev">
                         <span>Developed by</span>
-                        <a href="https://dandditltd.com/" target="_blank" rel="noopener noreferrer" class="erp-footer-link">
+                        <a href="https://dandditltd.com/" target="_blank" rel="noopener noreferrer" class="erp-footer-link" data-no-spa="true">
                             D&amp;D IT LTD <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:10px;"></i>
                         </a>
                     </div>
@@ -1215,7 +1175,7 @@
                 <div class="erp-modal-body">
                     <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:12px;margin-bottom:14px;font-size:12.5px;color:#166534;">
                         <strong>Step 1:</strong> Download the sample Excel template first so your column headers match automatically.<br>
-                        <a href="#" id="excelTemplateLink" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-weight:700;color:#15803D;text-decoration:underline;">
+                        <a href="#" id="excelTemplateLink" data-no-spa="true" style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-weight:700;color:#15803D;text-decoration:underline;">
                             <i class="fa-solid fa-download"></i> Download Sample Excel Template (.xlsx)
                         </a>
                     </div>
@@ -1280,8 +1240,17 @@
         }
 
         function toggleSidebar() {
-            document.getElementById('erpSidebar').classList.toggle('open');
-            document.getElementById('sidebarOverlay').classList.toggle('open');
+            const sidebar = document.getElementById('erpSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            if (sidebar) sidebar.classList.toggle('open');
+            if (overlay) overlay.classList.toggle('open');
+        }
+
+        function closeMobileSidebar() {
+            const sidebar = document.getElementById('erpSidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            if (sidebar) sidebar.classList.remove('open');
+            if (overlay) overlay.classList.remove('open');
         }
 
         function dismissToast(toastEl) {
@@ -1289,6 +1258,19 @@
             toastEl.dataset.closing = '1';
             toastEl.classList.add('hiding');
             setTimeout(() => toastEl.remove(), 280);
+        }
+
+        function initToasts(root = document) {
+            root.querySelectorAll('.toast').forEach(toast => {
+                if (toast.dataset.autoDismissBound === '1') return;
+                toast.dataset.autoDismissBound = '1';
+                setTimeout(() => dismissToast(toast), 5000);
+            });
+        }
+
+        function syncFooterYear() {
+            const footerYearEl = document.getElementById('erpFooterYear');
+            if (footerYearEl) footerYearEl.textContent = new Date().getFullYear();
         }
 
         function initSmartDropdowns(root = document) {
@@ -1467,12 +1449,327 @@
             }
         });
 
-        document.addEventListener('DOMContentLoaded', function () {
-            const footerYearEl = document.getElementById('erpFooterYear');
-            if (footerYearEl) {
-                footerYearEl.textContent = new Date().getFullYear();
+        /* ================================================================
+           ZERO-RELOAD SPA ROUTER (SAFE SCRIPT ISOLATION + CSS/FORM SYNC)
+           ================================================================ */
+        (function () {
+            const origDocAddEventListener = document.addEventListener.bind(document);
+            const origWinAddEventListener = window.addEventListener.bind(window);
+            let capturingSpaReady = false;
+            let spaReadyQueue = [];
+            let activeNavId = 0;
+
+            document.addEventListener = function (type, listener, options) {
+                if (capturingSpaReady && type === 'DOMContentLoaded' && typeof listener === 'function') {
+                    spaReadyQueue.push(listener);
+                    return;
+                }
+                return origDocAddEventListener(type, listener, options);
+            };
+
+            window.addEventListener = function (type, listener, options) {
+                if (capturingSpaReady && type === 'load' && typeof listener === 'function') {
+                    spaReadyQueue.push(listener);
+                    return;
+                }
+                return origWinAddEventListener(type, listener, options);
+            };
+
+            function extractTopLevelFunctions(code) {
+                const names = new Set();
+                let depth = 0;
+                let inSingle = false, inDouble = false, inTemplate = false;
+                let inLineComment = false, inBlockComment = false;
+
+                for (let i = 0; i < code.length; i++) {
+                    const ch = code[i];
+                    const next = code[i + 1];
+
+                    if (inLineComment) {
+                        if (ch === '\n') inLineComment = false;
+                        continue;
+                    }
+                    if (inBlockComment) {
+                        if (ch === '*' && next === '/') { inBlockComment = false; i++; }
+                        continue;
+                    }
+                    if (inSingle) {
+                        if (ch === '\\') { i++; continue; }
+                        if (ch === "'") inSingle = false;
+                        continue;
+                    }
+                    if (inDouble) {
+                        if (ch === '\\') { i++; continue; }
+                        if (ch === '"') inDouble = false;
+                        continue;
+                    }
+                    if (inTemplate) {
+                        if (ch === '\\') { i++; continue; }
+                        if (ch === '`') inTemplate = false;
+                        continue;
+                    }
+
+                    if (ch === '/' && next === '/') { inLineComment = true; i++; continue; }
+                    if (ch === '/' && next === '*') { inBlockComment = true; i++; continue; }
+                    if (ch === "'") { inSingle = true; continue; }
+                    if (ch === '"') { inDouble = true; continue; }
+                    if (ch === '`') { inTemplate = true; continue; }
+
+                    if (ch === '{') { depth++; continue; }
+                    if (ch === '}') { depth = Math.max(0, depth - 1); continue; }
+
+                    if (depth === 0 && (ch === 'f' || ch === 'a')) {
+                        const prev = i > 0 ? code[i - 1] : '';
+                        if (!/[\w$.]/.test(prev)) {
+                            const match = code.slice(i).match(/^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/);
+                            if (match) {
+                                names.add(match[1]);
+                                i += match[0].length - 1;
+                            }
+                        }
+                    }
+                }
+                return Array.from(names);
             }
 
+            function wrapIsolatedScript(code) {
+                const fnNames = extractTopLevelFunctions(code);
+                const exportsCode = fnNames
+                    .map(fn => `try { if (typeof ${fn} === 'function') window.${fn} = ${fn}; } catch (_e) {}`)
+                    .join('\n');
+                return `(function () {\n${code}\n${exportsCode}\n})();`;
+            }
+
+            async function loadExternalScript(src) {
+                const absSrc = new URL(src, window.location.href).href;
+                const alreadyLoaded = Array.from(document.scripts).some(s => s.src === absSrc);
+                if (alreadyLoaded) return;
+                await new Promise((resolve) => {
+                    const s = document.createElement('script');
+                    s.src = absSrc;
+                    s.onload = resolve;
+                    s.onerror = resolve;
+                    document.head.appendChild(s);
+                });
+            }
+
+            async function swapHeadExtraCss(newDoc) {
+                const curMarker = document.head.querySelector('meta[name="spa-css-marker"]');
+                const newMarker = newDoc.head.querySelector('meta[name="spa-css-marker"]');
+                if (!curMarker || !newMarker) return;
+
+                while (curMarker.nextSibling) {
+                    curMarker.nextSibling.remove();
+                }
+
+                let node = newMarker.nextSibling;
+                while (node) {
+                    const next = node.nextSibling;
+                    if (node.nodeType === 1) {
+                        if (node.tagName === 'SCRIPT' && node.src) {
+                            await loadExternalScript(node.src);
+                        } else if (node.tagName !== 'SCRIPT') {
+                            document.head.appendChild(document.importNode(node, true));
+                        }
+                    }
+                    node = next;
+                }
+            }
+
+            async function runScriptsInElement(containerEl) {
+                const scripts = Array.from(containerEl.querySelectorAll('script'));
+                for (const oldScript of scripts) {
+                    const scriptType = (oldScript.type || '').trim().toLowerCase();
+                    if (scriptType && scriptType !== 'text/javascript' && scriptType !== 'application/javascript' && scriptType !== 'module') {
+                        continue;
+                    }
+                    if (oldScript.src) {
+                        await loadExternalScript(oldScript.src);
+                    } else if (oldScript.textContent.trim()) {
+                        const newScript = document.createElement('script');
+                        if (scriptType === 'module') {
+                            newScript.type = 'module';
+                            newScript.textContent = oldScript.textContent;
+                        } else {
+                            newScript.textContent = wrapIsolatedScript(oldScript.textContent);
+                        }
+                        try {
+                            oldScript.parentNode.replaceChild(newScript, oldScript);
+                        } catch (err) {
+                            console.error('SPA inline script error:', err);
+                        }
+                    }
+                }
+            }
+
+            async function executeAllPageScripts(curMain, newDoc) {
+                capturingSpaReady = true;
+                spaReadyQueue = [];
+
+                // 1. Run scripts inside app_menu and content areas
+                await runScriptsInElement(curMain);
+
+                // 2. Run scripts inside extra_js container
+                const curScriptsEl = document.getElementById('spaPageScripts');
+                const newScriptsEl = newDoc.getElementById('spaPageScripts');
+                if (curScriptsEl && newScriptsEl) {
+                    curScriptsEl.innerHTML = newScriptsEl.innerHTML;
+                    await runScriptsInElement(curScriptsEl);
+                }
+
+                capturingSpaReady = false;
+                const callbacks = spaReadyQueue.slice();
+                spaReadyQueue = [];
+                callbacks.forEach(cb => {
+                    try { cb(); } catch (err) { console.error('SPA init callback error:', err); }
+                });
+            }
+
+            async function applyHtmlResponse(html, finalUrl, pushHistory, navId) {
+                if (navId !== activeNavId) return;
+
+                const parser = new DOMParser();
+                const newDoc = parser.parseFromString(html, 'text/html');
+
+                const newMain = newDoc.getElementById('spaMainContent');
+                const curMain = document.getElementById('spaMainContent');
+                if (!newMain || !curMain) {
+                    window.location.href = finalUrl;
+                    return;
+                }
+
+                document.querySelectorAll('.erp-modal-backdrop.open').forEach(m => m.classList.remove('open'));
+                closeMobileSidebar();
+
+                const newHxHeaders = newDoc.body && newDoc.body.getAttribute('hx-headers');
+                if (newHxHeaders) document.body.setAttribute('hx-headers', newHxHeaders);
+
+                document.title = newDoc.title;
+                await swapHeadExtraCss(newDoc);
+                if (navId !== activeNavId) return;
+
+                const newSidebarNav = newDoc.getElementById('erpSidebarNav');
+                const curSidebarNav = document.getElementById('erpSidebarNav');
+                if (newSidebarNav && curSidebarNav) {
+                    const scrollTop = curSidebarNav.scrollTop;
+                    curSidebarNav.innerHTML = newSidebarNav.innerHTML;
+                    curSidebarNav.scrollTop = scrollTop;
+                }
+
+                curMain.innerHTML = newMain.innerHTML;
+
+                if (pushHistory && finalUrl) {
+                    window.history.pushState({ spaUrl: finalUrl }, '', finalUrl);
+                }
+
+                window.scrollTo({ top: 0, behavior: 'instant' });
+
+                syncFooterYear();
+                syncRailIcon();
+                initSmartDropdowns(curMain);
+                initToasts(curMain);
+                if (window.htmx) htmx.process(curMain);
+
+                await executeAllPageScripts(curMain, newDoc);
+            }
+
+            async function spaNavigate(url, pushHistory = true) {
+                const navId = ++activeNavId;
+                try {
+                    const res = await fetch(url, {
+                        method: 'GET',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        credentials: 'same-origin'
+                    });
+                    const contentType = res.headers.get('content-type') || '';
+                    if (!res.ok || !contentType.includes('text/html')) {
+                        window.location.href = url;
+                        return;
+                    }
+                    const html = await res.text();
+                    await applyHtmlResponse(html, res.url || url, pushHistory, navId);
+                } catch (err) {
+                    window.location.href = url;
+                }
+            }
+
+            // Intercept Internal Link Clicks
+            document.addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                const link = e.target.closest('a[href]');
+                if (!link) return;
+
+                const href = link.getAttribute('href') || '';
+                if (
+                    link.hasAttribute('download') ||
+                    link.target === '_blank' ||
+                    link.dataset.noSpa === 'true' ||
+                    href.startsWith('#') ||
+                    href.startsWith('javascript:') ||
+                    href.startsWith('mailto:') ||
+                    href.startsWith('tel:') ||
+                    href.includes('export=') ||
+                    href.includes('/logout')
+                ) {
+                    return;
+                }
+
+                const destUrl = new URL(link.href, window.location.origin);
+                if (destUrl.origin !== window.location.origin) return;
+
+                e.preventDefault();
+                spaNavigate(destUrl.href, true);
+            });
+
+            // Intercept Form Submits (Saves Data Without Full Page Reload)
+            document.addEventListener('submit', async function (e) {
+                const form = e.target;
+                if (!form || form.dataset.noSpa === 'true' || form.target === '_blank') return;
+
+                const actionUrl = form.getAttribute('action') || window.location.href;
+                if (actionUrl.includes('/logout')) return;
+
+                e.preventDefault();
+                const navId = ++activeNavId;
+
+                try {
+                    const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                    let res;
+                    if (method === 'GET') {
+                        const params = new URLSearchParams(new FormData(form)).toString();
+                        const url = actionUrl + (actionUrl.includes('?') ? '&' : '?') + params;
+                        res = await fetch(url, { method: 'GET', credentials: 'same-origin' });
+                    } else {
+                        res = await fetch(actionUrl, {
+                            method: method,
+                            body: new FormData(form),
+                            credentials: 'same-origin'
+                        });
+                    }
+
+                    const contentType = res.headers.get('content-type') || '';
+                    if (!contentType.includes('text/html')) {
+                        form.dataset.noSpa = 'true';
+                        form.submit();
+                        return;
+                    }
+
+                    const html = await res.text();
+                    await applyHtmlResponse(html, res.url || window.location.href, true, navId);
+                } catch (err) {
+                    form.dataset.noSpa = 'true';
+                    form.submit();
+                }
+            });
+
+            // Handle Browser Back / Forward Buttons
+            window.addEventListener('popstate', function () {
+                spaNavigate(window.location.href, false);
+            });
+        })();
+
+        document.addEventListener('DOMContentLoaded', function () {
+            syncFooterYear();
             syncRailIcon();
             requestAnimationFrame(function () {
                 requestAnimationFrame(function () {
@@ -1481,9 +1778,7 @@
             });
 
             initSmartDropdowns(document);
-            document.querySelectorAll('.toast').forEach(toast => {
-                setTimeout(() => dismissToast(toast), 5000);
-            });
+            initToasts(document);
         });
 
         document.body.addEventListener('htmx:afterSwap', function (evt) {
@@ -1491,6 +1786,6 @@
         });
     </script>
 
-    {% block extra_js %}{% endblock %}
+    <div id="spaPageScripts">{% block extra_js %}{% endblock %}</div>
 </body>
 </html>

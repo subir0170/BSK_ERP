@@ -2,7 +2,7 @@
     @keyframes hrmMenuPop {
         0% {
             opacity: 0;
-            transform: translateY(-6px) scale(0.96);
+            transform: translateY(-4px) scale(0.98);
         }
         100% {
             opacity: 1;
@@ -30,6 +30,7 @@
         width: 100%;
     }
 
+    /* Main Menu Pills: No Pop, Smooth Color Change Only */
     .hrm-submenu-pill {
         display: inline-flex;
         align-items: center;
@@ -46,31 +47,25 @@
         flex-shrink: 0;
         border: 1px solid transparent;
         cursor: pointer;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                    background-color 0.16s ease,
+        transition: background-color 0.16s ease,
                     color 0.16s ease,
-                    border-color 0.16s ease,
-                    box-shadow 0.18s ease;
+                    border-color 0.16s ease;
     }
 
     .hrm-submenu-pill i {
         font-size: 13px;
         opacity: 0.85;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: color 0.16s ease;
     }
 
     .hrm-submenu-pill .fa-chevron-down {
-        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.18s ease, color 0.16s ease;
     }
 
     .hrm-dropdown.open > .hrm-submenu-pill {
         background-color: #F1F5F9;
         color: var(--text);
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
-    }
-
-    .hrm-dropdown.open > .hrm-submenu-pill i:first-child {
-        transform: scale(1.12);
+        border-color: #E2E8F0;
     }
 
     .hrm-dropdown.open > .hrm-submenu-pill .fa-chevron-down {
@@ -82,13 +77,12 @@
         .hrm-dropdown:hover > .hrm-submenu-pill {
             background-color: #F1F5F9;
             color: var(--text);
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+            border-color: #E2E8F0;
         }
 
         .hrm-submenu-pill:hover i:first-child,
         .hrm-dropdown:hover > .hrm-submenu-pill i:first-child {
-            transform: scale(1.12);
+            color: var(--primary);
         }
 
         .hrm-dropdown:hover > .hrm-submenu-pill .fa-chevron-down {
@@ -97,12 +91,8 @@
 
         .hrm-dropdown:hover > .hrm-dropdown-menu {
             display: block;
-            animation: hrmMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: hrmMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
-    }
-
-    .hrm-submenu-pill:active {
-        transform: translateY(0) scale(0.99);
     }
 
     .hrm-submenu-pill.active {
@@ -124,6 +114,7 @@
         flex-shrink: 0;
     }
 
+    /* Dropdown Menu: Subtle Pop Animation */
     .hrm-dropdown-menu {
         position: absolute;
         top: calc(100% + 6px);
@@ -133,7 +124,7 @@
         border: 1px solid var(--border);
         border-radius: 10px;
         padding: 6px;
-        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
         display: none;
         transform-origin: top left;
         z-index: 1200;
@@ -141,7 +132,7 @@
 
     .hrm-dropdown.open > .hrm-dropdown-menu {
         display: block;
-        animation: hrmMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: hrmMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .hrm-dropdown::after {
@@ -153,6 +144,7 @@
         height: 10px;
     }
 
+    /* Dropdown Submenu Items: Subtle Hover Pop */
     .hrm-sub-item {
         display: flex;
         align-items: center;
@@ -165,7 +157,7 @@
         text-decoration: none;
         white-space: nowrap;
         border: 1px solid transparent;
-        transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
                     background-color 0.15s ease,
                     color 0.15s ease,
                     border-color 0.15s ease;
@@ -176,17 +168,17 @@
         text-align: center;
         font-size: 13px;
         opacity: 0.85;
-        transition: transform 0.16s ease;
+        transition: transform 0.15s ease, color 0.15s ease;
     }
 
     .hrm-sub-item:hover {
         background-color: #F1F5F9;
         color: var(--text);
-        transform: translateX(4px) scale(1.01);
+        transform: translateX(3px) scale(1.01);
     }
 
     .hrm-sub-item:hover i {
-        transform: scale(1.1);
+        transform: scale(1.06);
         color: var(--primary);
     }
 
@@ -339,7 +331,7 @@
 </div>
 
 <script>
-    function closeAllHrmMenus() {
+    window.closeAllHrmMenus = function () {
         document.querySelectorAll('.hrm-dropdown.open').forEach(el => {
             el.classList.remove('open');
             const menu = el.querySelector('.hrm-dropdown-menu');
@@ -348,12 +340,12 @@
                 menu.style.left = '';
             }
         });
-    }
+    };
 
-    function toggleHrmMenu(btn) {
+    window.toggleHrmMenu = function (btn) {
         const drop = btn.closest('.hrm-dropdown');
         const wasOpen = drop.classList.contains('open');
-        closeAllHrmMenus();
+        window.closeAllHrmMenus();
 
         if (!wasOpen) {
             drop.classList.add('open');
@@ -370,17 +362,23 @@
                 menu.style.left = left + 'px';
             }
         }
+    };
+
+    if (!window._hrmMenuEventsBound) {
+        window._hrmMenuEventsBound = true;
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.hrm-dropdown')) {
+                window.closeAllHrmMenus();
+            }
+        });
+        window.addEventListener('resize', window.closeAllHrmMenus);
     }
 
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('.hrm-dropdown')) {
-            closeAllHrmMenus();
+    (function () {
+        const scroller = document.getElementById('hrmSubmenuLinks');
+        if (scroller && !scroller.dataset.scrollBound) {
+            scroller.dataset.scrollBound = '1';
+            scroller.addEventListener('scroll', window.closeAllHrmMenus, { passive: true });
         }
-    });
-
-    const hrmMenuScroller = document.getElementById('hrmSubmenuLinks');
-    if (hrmMenuScroller) {
-        hrmMenuScroller.addEventListener('scroll', closeAllHrmMenus, { passive: true });
-    }
-    window.addEventListener('resize', closeAllHrmMenus);
+    })();
 </script>

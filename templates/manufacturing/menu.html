@@ -1,15 +1,4 @@
 <style>
-    @keyframes mfgBarPopIn {
-        0% {
-            opacity: 0;
-            transform: translateY(-4px) scale(0.98);
-        }
-        100% {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-        }
-    }
-
     .mfg-submenu-bar {
         background-color: var(--card);
         border-bottom: 1px solid var(--border);
@@ -19,7 +8,6 @@
         justify-content: space-between;
         gap: 10px;
         flex-wrap: wrap;
-        animation: mfgBarPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .mfg-submenu-group {
@@ -39,61 +27,45 @@
         color: var(--secondary-text);
         text-decoration: none;
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 500;
         white-space: nowrap;
         flex-shrink: 0;
+        background-color: transparent;
         border: 1px solid transparent;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                    background-color 0.16s ease,
+        transition: background-color 0.16s ease,
                     color 0.16s ease,
-                    border-color 0.16s ease,
-                    box-shadow 0.18s ease;
+                    border-color 0.16s ease;
     }
 
     .mfg-submenu-pill i {
         font-size: 13px;
         opacity: 0.85;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease;
+        transition: color 0.16s ease, opacity 0.16s ease;
     }
 
     @media (hover: hover) and (pointer: fine) {
         .mfg-submenu-pill:hover {
             background-color: #F1F5F9;
             color: var(--text);
-            transform: translateY(-2px) scale(1.03);
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+            border-color: #E2E8F0;
         }
 
         .mfg-submenu-pill:hover i {
-            transform: scale(1.14) rotate(-5deg);
             color: var(--primary);
             opacity: 1;
         }
-    }
-
-    .mfg-submenu-pill:active {
-        transform: translateY(0) scale(0.99);
     }
 
     .mfg-submenu-pill.active {
         background-color: #EFF6FF;
         color: var(--primary);
         border-color: #BFDBFE;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.10);
+        font-weight: 600;
     }
 
     .mfg-submenu-pill.active i {
         color: var(--primary);
         opacity: 1;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .mfg-submenu-bar,
-        .mfg-submenu-pill,
-        .mfg-submenu-pill i {
-            animation: none !important;
-            transition: none !important;
-        }
     }
 
     /* Mobile & Tablet: Single-line horizontal scroll with hidden scrollbar */

@@ -2,7 +2,7 @@
     @keyframes accMenuPop {
         0% {
             opacity: 0;
-            transform: translateY(-6px) scale(0.96);
+            transform: translateY(-4px) scale(0.98);
         }
         100% {
             opacity: 1;
@@ -30,6 +30,7 @@
         width: 100%;
     }
 
+    /* Main Menu Pills: No Pop, Smooth Color Change Only */
     .acc-submenu-pill {
         display: inline-flex;
         align-items: center;
@@ -46,31 +47,25 @@
         flex-shrink: 0;
         border: 1px solid transparent;
         cursor: pointer;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-                    background-color 0.16s ease,
+        transition: background-color 0.16s ease,
                     color 0.16s ease,
-                    border-color 0.16s ease,
-                    box-shadow 0.18s ease;
+                    border-color 0.16s ease;
     }
 
     .acc-submenu-pill i {
         font-size: 13px;
         opacity: 0.85;
-        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: color 0.16s ease;
     }
 
     .acc-submenu-pill .fa-chevron-down {
-        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.18s ease, color 0.16s ease;
     }
 
     .acc-dropdown.open > .acc-submenu-pill {
         background-color: #F1F5F9;
         color: var(--text);
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
-    }
-
-    .acc-dropdown.open > .acc-submenu-pill i:first-child {
-        transform: scale(1.12);
+        border-color: #E2E8F0;
     }
 
     .acc-dropdown.open > .acc-submenu-pill .fa-chevron-down {
@@ -83,13 +78,12 @@
         .acc-dropdown:hover > .acc-submenu-pill {
             background-color: #F1F5F9;
             color: var(--text);
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+            border-color: #E2E8F0;
         }
 
         .acc-submenu-pill:hover i:first-child,
         .acc-dropdown:hover > .acc-submenu-pill i:first-child {
-            transform: scale(1.12);
+            color: var(--primary);
         }
 
         .acc-dropdown:hover > .acc-submenu-pill .fa-chevron-down {
@@ -98,7 +92,7 @@
 
         .acc-dropdown:hover > .acc-dropdown-menu {
             display: block;
-            animation: accMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: accMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
     }
 
@@ -130,6 +124,7 @@
         height: 10px;
     }
 
+    /* Dropdown Menu: Subtle Pop Animation */
     .acc-dropdown-menu {
         position: absolute;
         top: calc(100% + 6px);
@@ -139,7 +134,7 @@
         border: 1px solid var(--border);
         border-radius: 10px;
         padding: 6px;
-        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14);
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
         display: none;
         transform-origin: top left;
         z-index: 1200;
@@ -147,9 +142,10 @@
 
     .acc-dropdown.open > .acc-dropdown-menu {
         display: block;
-        animation: accMenuPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+        animation: accMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
+    /* Submenu Items: Subtle Hover Pop */
     .acc-sub-item {
         display: flex;
         align-items: center;
@@ -162,7 +158,7 @@
         text-decoration: none;
         white-space: nowrap;
         border: 1px solid transparent;
-        transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+        transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
                     background-color 0.15s ease,
                     color 0.15s ease,
                     border-color 0.15s ease;
@@ -173,17 +169,17 @@
         text-align: center;
         font-size: 13px;
         opacity: 0.85;
-        transition: transform 0.16s ease;
+        transition: transform 0.15s ease, color 0.15s ease;
     }
 
     .acc-sub-item:hover {
         background-color: #F1F5F9;
         color: var(--text);
-        transform: translateX(4px) scale(1.01);
+        transform: translateX(3px) scale(1.01);
     }
 
     .acc-sub-item:hover i {
-        transform: scale(1.1);
+        transform: scale(1.06);
         color: var(--primary);
     }
 
@@ -315,7 +311,7 @@
 </div>
 
 <script>
-    function closeAllAccMenus() {
+    window.closeAllAccMenus = function () {
         document.querySelectorAll('.acc-dropdown.open').forEach(el => {
             el.classList.remove('open');
             const menu = el.querySelector('.acc-dropdown-menu');
@@ -324,12 +320,12 @@
                 menu.style.left = '';
             }
         });
-    }
+    };
 
-    function toggleAccMenu(btn) {
+    window.toggleAccMenu = function (btn) {
         const drop = btn.closest('.acc-dropdown');
         const wasOpen = drop.classList.contains('open');
-        closeAllAccMenus();
+        window.closeAllAccMenus();
 
         if (!wasOpen) {
             drop.classList.add('open');
@@ -339,7 +335,6 @@
                 const menuWidth = menu.offsetWidth || 225;
                 let left = rect.left;
 
-                // Keep dropdown inside mobile screen bounds
                 if (left + menuWidth > window.innerWidth - 12) {
                     left = Math.max(12, window.innerWidth - menuWidth - 12);
                 }
@@ -347,18 +342,23 @@
                 menu.style.left = left + 'px';
             }
         }
+    };
+
+    if (!window._accMenuEventsBound) {
+        window._accMenuEventsBound = true;
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.acc-dropdown')) {
+                window.closeAllAccMenus();
+            }
+        });
+        window.addEventListener('resize', window.closeAllAccMenus);
     }
 
-    document.addEventListener('click', function (e) {
-        if (!e.target.closest('.acc-dropdown')) {
-            closeAllAccMenus();
+    (function () {
+        const scroller = document.getElementById('accSubmenuLinks');
+        if (scroller && !scroller.dataset.scrollBound) {
+            scroller.dataset.scrollBound = '1';
+            scroller.addEventListener('scroll', window.closeAllAccMenus, { passive: true });
         }
-    });
-
-    // Close open dropdown when scrolling the menu bar or resizing
-    const accMenuScroller = document.getElementById('accSubmenuLinks');
-    if (accMenuScroller) {
-        accMenuScroller.addEventListener('scroll', closeAllAccMenus, { passive: true });
-    }
-    window.addEventListener('resize', closeAllAccMenus);
+    })();
 </script>
